@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- `SpeechDevice` (experimental) — Web Speech API device: `SpeechTranscript` as `Data`, typed phrase `mappings` (`Button` / `Amount` / `Joystick` / `Dial`), hardened start/stop lifecycle (`setActive`, `start`/`stop`, `destroy`)
+
 ## [0.2.1] - 2026-11-20
 
 ### Fixed

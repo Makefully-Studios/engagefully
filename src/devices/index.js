@@ -9,6 +9,7 @@ import KeyboardDevice from './KeyboardDevice';
 import PageDevice from './PageDevice';
 import PixiDevice from './PixiDevice';
 import PointerDevice from './PointerDevice';
+import SpeechDevice from './SpeechDevice';
  
 export default {
     BLEDevice,
@@ -17,6 +18,7 @@ export default {
     KeyboardDevice,
     PageDevice,
     PixiDevice,
-    PointerDevice
+    PointerDevice,
+    SpeechDevice
 };
  

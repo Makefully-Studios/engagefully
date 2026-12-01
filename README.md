@@ -60,8 +60,34 @@ controller.on('LeftStick', (event) => {
 | Keyboard | `KeyW`, `Space`, `ArrowUp` (`event.code`) |
 | Gamepad | `AButton`, `BButton`, `XButton`, `YButton`, `LeftStick`, `UpDPad`, … |
 | Pointer | `Pointer` |
+| Speech (experimental) | `SpeechTranscript` (`Data`); mapped ids e.g. `SayTake` (`Button`), `SayThrottle` (`Amount`), `SayMoveStick` (`Joystick`) |
 
 You can still listen to physical ids on `Controller` directly (`KeyW:pressed`, `poll('Space')`).
+
+### SpeechDevice (experimental)
+
+Wraps the Web Speech API. Does **not** auto-start — call `setActive(true)` / `start()` after a user gesture (mic UI stays app-owned). Chromium has the best support; recognition may use a cloud service (privacy). Requires a secure context (HTTPS / localhost).
+
+- Final transcripts emit as `Data` on `SpeechTranscript` (`value.text`, `value.isFinal`, `value.matchedControls`).
+- Phrase `mappings` emit typed controls: `Button` (momentary press/release for ActionMap), or latched `Amount` / `Joystick` / `Dial` (clear with another mapping or `releaseMs`).
+- Exact utterance match only (normalized). Use `matchedControls` to skip chat when a command consumed the line.
+
+```js
+const speech = new devices.SpeechDevice({
+  mappings: [
+    { control: 'SayTake', type: 'Button', phrases: ['take', 'grab'] },
+    { control: 'SayThrottle', type: 'Amount', phrases: ['slow down'], value: 0.25 },
+    { control: 'SayMoveStick', type: 'Joystick', phrases: ['go north'], x: 0, y: -1 },
+  ],
+});
+const controller = new Controller([speech /*, keyboard, gamepad */]);
+speech.setActive(true);
+
+controller.on('SpeechTranscript', (e) => {
+  if (!e.value?.isFinal || e.value.matchedControls?.length) return;
+  // side-channel chat / logging
+});
+```
 
 ### ActionMap
 
@@ -80,7 +106,7 @@ You can still listen to physical ids on `Controller` directly (`KeyW:pressed`, `
 
 **First-class:** `KeyboardDevice`, `GamepadDevice`, `PointerDevice`
 
-**Also included (experimental):** `BLEDevice`, `FabricDevice`, `PixiDevice`, `PageDevice`
+**Also included (experimental):** `BLEDevice`, `FabricDevice`, `PixiDevice`, `PageDevice`, `SpeechDevice`
 
 ## Publishing
 
