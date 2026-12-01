@@ -31,7 +31,7 @@ class PixiDevice extends EventEmitter {
                 y: event.y
             });
         });
-        target.on(options?.up ?? 'pointerup', (event) => {
+        target.on('pointerup', (event) => {
             this.pressed = 0;
             this.emit('updated', {
                 control: 'Pointer',

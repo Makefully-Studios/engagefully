@@ -1,6 +1,6 @@
 {
   "name": "@makefully/engagefully",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Device-agnostic input: keyboard/gamepad/pointer → Button/Joystick, plus ActionMap logical bindings.",
   "main": "./lib/engagefully.js",
   "module": "./src/index.js",
@@ -23,7 +23,8 @@
     "build": "webpack --env prod",
     "build:release": "webpack --env prod",
     "build:debug": "webpack --env dev",
-    "test": "node -e \"console.log('no unit tests yet')\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "prepublishOnly": "npm run build:release"
   },
   "publishConfig": {
@@ -61,6 +62,8 @@
     "@babel/preset-env": "^7.4.3",
     "babel-loader": "^8.0.2",
     "file-loader": "^6.2.0",
+    "happy-dom": "^21.0.4",
+    "vitest": "^5.1.2",
     "webpack": "^5.68.0",
     "webpack-cli": "^4.9.2",
     "webpack-dev-server": "^4.7.3"

@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+### Added
+
+- Vitest unit tests for core controls, `Controller`, `ActionMap`, utils, devices, and `SpeechDevice`; `npm test` / CI workflow
+- Device contract tests for `KeyboardDevice`, `GamepadDevice`, `PointerDevice`; smoke tests for experimental `PageDevice`, `FabricDevice`, `PixiDevice`, `BLEDevice`
+
+### Fixed
+
+- `PixiDevice` pointer-up listener referenced undefined `options` (always bind `pointerup`)
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

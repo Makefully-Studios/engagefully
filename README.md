@@ -108,6 +108,14 @@ controller.on('SpeechTranscript', (e) => {
 
 **Also included (experimental):** `BLEDevice`, `FabricDevice`, `PixiDevice`, `PageDevice`, `SpeechDevice`
 
+## Tests
+
+```bash
+npm test
+```
+
+Vitest + happy-dom. Watch mode: `npm run test:watch`.
+
 ## Publishing
 
 Bump `package.json` `version`, add a `## [x.y.z]` section to `CHANGELOG.md`, push `main`. CI publishes to npm (OIDC trusted publisher) and creates GitHub release `vX.Y.Z`.
