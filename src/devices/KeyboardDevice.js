@@ -4,6 +4,8 @@ class KeyboardDevice extends EventEmitter {
     constructor (device = 'Keyboard') {
         super();
 
+        this.inputMethod = 'keyboard';
+
         window.addEventListener('keydown', (event) => {
             this.emit('updated', {
                 control: event.code,

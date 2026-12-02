@@ -67,6 +67,7 @@ class SpeechDevice extends EventEmitter {
         }
 
         this.device = options.device || 'Speech';
+        this.inputMethod = 'speech';
         this.transcriptControl = options.transcriptControl || DEFAULT_TRANSCRIPT_CONTROL;
         this.lang = options.lang || 'en-US';
         this.interimResults = Boolean(options.interimResults);
@@ -122,6 +123,9 @@ class SpeechDevice extends EventEmitter {
             this._stopRecognition();
             return;
         }
+
+        // Mic arm counts as speech preference for UI/VO (before first utterance).
+        this.emit('input-activity', 'speech');
 
         if (this._shouldListen()) {
             this._scheduleStart(0);

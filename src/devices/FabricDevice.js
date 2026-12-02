@@ -4,6 +4,7 @@ class FabricDevice extends EventEmitter {
     constructor (target, device = 'FabricDevice') {
         super();
 
+        this.inputMethod = 'pointer';
         this.pressed = 0;
 
         // FabricPointer

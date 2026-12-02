@@ -4,6 +4,7 @@ class PointerDevice extends EventEmitter {
     constructor (target, device = 'PointerDevice') {
         super();
 
+        this.inputMethod = 'pointer';
         this.pressed = 0;
 
         target.addEventListener('pointerdown', (event) => {

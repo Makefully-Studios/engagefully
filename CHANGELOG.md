@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- Input precedence on `Controller`: `inputPrecedence`, `preferredInput`, `noteInput()`, and `input-precedence-updated` (most recent method at index 0)
+- Device `inputMethod` defaults (`keyboard` / `gamepad` / `pointer` / `speech`); pointer refined via `pointerType`
+- `input-activity` on gamepad connect and SpeechDevice mic arm (`setActive(true)` / `start()`)
+
 ## [0.3.1] - 2026-12-01
 
 ### Added

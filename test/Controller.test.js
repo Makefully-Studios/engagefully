@@ -66,4 +66,74 @@ describe('Controller', () => {
         expect(control.poll()).toBe(0);
         expect(controller.getControl('AButton')).toBe(control);
     });
+
+    describe('input precedence', () => {
+        it('noteInput moves method to front and emits only when preferred changes', () => {
+            const controller = new Controller();
+            const onPref = vi.fn();
+            controller.on('input-precedence-updated', onPref);
+
+            controller.noteInput('keyboard');
+            expect(controller.preferredInput).toBe('keyboard');
+            expect(controller.inputPrecedence).toEqual(['keyboard']);
+            expect(onPref).toHaveBeenCalledTimes(1);
+
+            controller.noteInput('keyboard');
+            expect(onPref).toHaveBeenCalledTimes(1);
+
+            controller.noteInput('gamepad');
+            expect(controller.preferredInput).toBe('gamepad');
+            expect(controller.inputPrecedence).toEqual(['gamepad', 'keyboard']);
+            expect(onPref).toHaveBeenCalledTimes(2);
+            expect(onPref).toHaveBeenLastCalledWith(controller.inputPrecedence);
+
+            controller.noteInput('keyboard');
+            expect(controller.inputPrecedence).toEqual(['keyboard', 'gamepad']);
+            expect(onPref).toHaveBeenCalledTimes(3);
+        });
+
+        it('updated events bump preference from device.inputMethod', () => {
+            const device = createFakeDevice();
+            device.inputMethod = 'keyboard';
+            const controller = new Controller([device]);
+            const onPref = vi.fn();
+            controller.on('input-precedence-updated', onPref);
+
+            emitUpdated(device, {
+                control: 'Space',
+                device: 'Keyboard',
+                type: 'Button',
+                value: 1
+            });
+
+            expect(controller.preferredInput).toBe('keyboard');
+            expect(onPref).toHaveBeenCalledTimes(1);
+        });
+
+        it('refines pointer inputMethod via event.pointerType', () => {
+            const device = createFakeDevice();
+            device.inputMethod = 'pointer';
+            const controller = new Controller([device]);
+
+            emitUpdated(device, {
+                control: 'Pointer',
+                device: 'Pointer',
+                type: 'Pointer',
+                value: 1,
+                x: 0,
+                y: 0,
+                event: { pointerType: 'touch' }
+            });
+
+            expect(controller.preferredInput).toBe('touch');
+        });
+
+        it('input-activity from a device notes preference', () => {
+            const device = createFakeDevice();
+            const controller = new Controller([device]);
+
+            device.emit('input-activity', 'gamepad');
+            expect(controller.preferredInput).toBe('gamepad');
+        });
+    });
 });

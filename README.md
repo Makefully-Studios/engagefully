@@ -51,7 +51,22 @@ controller.on('LeftStick', (event) => {
   const q = quantizeStick(event.x, event.y, { sectors: 6, deadzone: 0.35 });
   // q?.sector → 0..5 or null in deadzone
 });
+
+// Preferred input method for glyphs / instructional VO:
+controller.on('input-precedence-updated', (methods) => {
+  // methods[0] === controller.preferredInput → 'keyboard' | 'gamepad' | 'touch' | …
+});
 ```
+
+### Input precedence
+
+`Controller` tracks which input method the player used most recently (Platypus-style):
+
+- `controller.inputPrecedence` — ordered list; **index 0 is preferred**
+- `controller.preferredInput` — same as `inputPrecedence[0]`, or `null`
+- `input-precedence-updated` — fires when the preferred method changes
+
+Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `pen` via pointer, `speech`, …). Gamepad connect and speech mic-arm (`setActive(true)`) also bump preference. Turning a method off does not demote it.
 
 ### Physical control ids
 

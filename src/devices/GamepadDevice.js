@@ -159,9 +159,11 @@ class GamepadDevice extends EventEmitter {
     constructor () {
         super();
 
+        this.inputMethod = 'gamepad';
         this.eventHandlers = [];
 
         window.addEventListener("gamepadconnected", () => {
+            this.emit('input-activity', 'gamepad');
             this.updateGamepads();
         });
 

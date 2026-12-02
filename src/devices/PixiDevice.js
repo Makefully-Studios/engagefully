@@ -4,6 +4,7 @@ class PixiDevice extends EventEmitter {
     constructor (target, device = 'PixiDevice') {
         super();
 
+        this.inputMethod = 'pointer';
         this.pressed = 0;
 
         target.on('pointerdown', (event) => {

@@ -60,6 +60,22 @@ describe('SpeechDevice', () => {
         speech.destroy();
     });
 
+    it('mic arm emits input-activity so Controller prefers speech', () => {
+        const speech = new SpeechDevice({ mappings: [] });
+        const controller = new Controller([speech]);
+        const onPref = vi.fn();
+        controller.on('input-precedence-updated', onPref);
+
+        speech.setActive(true);
+        expect(controller.preferredInput).toBe('speech');
+        expect(onPref).toHaveBeenCalledWith(['speech']);
+
+        speech.setActive(false);
+        expect(controller.preferredInput).toBe('speech');
+
+        speech.destroy();
+    });
+
     it('emits SpeechTranscript Data for finals and records matched controls', async () => {
         const speech = new SpeechDevice({
             cooldownMs: 0,
