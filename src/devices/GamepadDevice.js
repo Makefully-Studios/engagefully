@@ -69,6 +69,11 @@ const
         b14: 'LeftDPad',
         b15: 'RightDPad'
     },
+    /** Standard-mapping indices that are analog triggers (0..1), not digital buttons. */
+    throttleButtons = {
+        b6: true,
+        b7: true
+    },
     standardizedGamepads = [];
 
 window.addEventListener("gamepadconnected", () => {
@@ -143,11 +148,12 @@ class Gamepad extends EventEmitter {
             
             if (newValue !== oldButton) {
                 buttons[i] = newValue;
+                const key = `b${i}`;
                 this.emit('updated', {
-                    control: controllers[`b${i}`],
+                    control: controllers[key],
                     device: this.id,
                     target: this,
-                    type: 'Button',
+                    type: throttleButtons[key] ? 'Throttle' : 'Button',
                     value: newValue
                 });
             }

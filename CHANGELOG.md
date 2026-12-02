@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
 
 - `Wheel` action — scroll/wheel ticks (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`); emits on every update
 - `WheelDevice` — DOM `wheel` events (mouse / trackpad scroll) with optional `preventDefault`
+- `Throttle` action — intensity axis clamped to `0..1` with `:pressed` / `:released` at idle (0) edges
+
+### Changed
+
+- Gamepad `LeftTrigger` / `RightTrigger` (L2/R2) emit as `Throttle` instead of `Button`
 
 ## [0.4.2] - 2026-12-02
 

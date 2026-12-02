@@ -10,6 +10,7 @@ import Drop from './Drop';
 import PageAction from './PageAction';
 import Pointer from './Pointer';
 import Joystick from './Joystick';
+import Throttle from './Throttle';
 import Wheel from './Wheel';
  
 export default {
@@ -21,6 +22,7 @@ export default {
     PageAction,
     Pointer,
     Joystick,
+    Throttle,
     Wheel
 };
  

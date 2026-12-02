@@ -91,4 +91,27 @@ describe('GamepadDevice', () => {
         expect(pressed).toHaveBeenCalled();
         expect(controller.poll('AButton')).toBe(1);
     });
+
+    it('maps L2/R2 as Throttle with analog values and idle edges', async () => {
+        pads = [makePad()];
+        const device = new GamepadDevice();
+        const controller = new Controller([device]);
+        const pressed = vi.fn();
+        const onTrigger = vi.fn();
+        controller.on('LeftTrigger:pressed', pressed);
+        controller.on('LeftTrigger', onTrigger);
+
+        window.dispatchEvent(new Event('gamepadconnected'));
+        await nextFrame();
+
+        const buttonValues = Array(16).fill(0);
+        buttonValues[6] = 0.4;
+        pads = [makePad({ buttonValues })];
+        await nextFrame();
+
+        expect(pressed).toHaveBeenCalled();
+        expect(onTrigger).toHaveBeenCalled();
+        expect(controller.poll('LeftTrigger')).toBe(0.4);
+        expect(controller.getControl('LeftTrigger').toJSON().type).toBe('Throttle');
+    });
 });

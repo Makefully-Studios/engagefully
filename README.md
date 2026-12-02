@@ -75,12 +75,16 @@ Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `p
 | Device | Examples |
 |--------|----------|
 | Keyboard | `KeyW`, `Space`, `ArrowUp` (`event.code`) |
-| Gamepad | `AButton`, `BButton`, `XButton`, `YButton`, `LeftStick`, `UpDPad`, … |
+| Gamepad | `AButton`, `BButton`, …; `LeftTrigger` / `RightTrigger` (`Throttle` 0..1); `LeftStick`, `UpDPad`, … |
 | Pointer | `Pointer` |
 | Wheel | `Wheel` (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`, cursor `x` / `y`) |
 | Speech (experimental) | `SpeechTranscript` (`Data`); mapped ids e.g. `SayTake` (`Button`), `SayThrottle` (`Amount`), `SayMoveStick` (`Joystick`) |
 
 You can still listen to physical ids on `Controller` directly (`KeyW:pressed`, `poll('Space')`).
+
+### Throttle
+
+`Throttle` is a **0..1** intensity axis (gamepad L2/R2, levers, …). It emits on value change like `Amount`, and also `:pressed` / `:released` when leaving or returning to idle (`0`) so it can bind into ActionMap like a button while still exposing analog `poll()` / event values.
 
 ### Wheel
 

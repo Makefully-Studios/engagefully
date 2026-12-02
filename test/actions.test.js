@@ -4,6 +4,7 @@ import Button from '../src/actions/Button.js';
 import Data from '../src/actions/Data.js';
 import Amount from '../src/actions/Amount.js';
 import Joystick from '../src/actions/Joystick.js';
+import Throttle from '../src/actions/Throttle.js';
 import Wheel from '../src/actions/Wheel.js';
 
 function createControllerSpy () {
@@ -91,6 +92,57 @@ describe('Joystick', () => {
 
         controller.emit.mockClear();
         stick.update({ x: 0.2, y: -1 }, controller);
+        expect(controller.emit).not.toHaveBeenCalled();
+    });
+});
+
+describe('Throttle', () => {
+    it('clamps to 0..1 and emits pressed/released at idle edges', () => {
+        const throttle = new Throttle('LeftTrigger');
+        const controller = createControllerSpy();
+
+        throttle.update({ value: -0.5 }, controller);
+        expect(throttle.value).toBe(0);
+        expect(controller.emit).not.toHaveBeenCalled();
+
+        throttle.update({ value: 0.25 }, controller);
+        expect(throttle.value).toBe(0.25);
+        expect(controller.emit).toHaveBeenCalledWith(
+            'LeftTrigger:pressed',
+            { value: 0.25 },
+            throttle
+        );
+        expect(controller.emit).toHaveBeenCalledWith(
+            'LeftTrigger',
+            { value: 0.25 },
+            throttle
+        );
+
+        controller.emit.mockClear();
+        throttle.update({ value: 2 }, controller);
+        expect(throttle.value).toBe(1);
+        expect(controller.emit).toHaveBeenCalledWith('LeftTrigger', { value: 2 }, throttle);
+        expect(controller.emit).not.toHaveBeenCalledWith(
+            'LeftTrigger:pressed',
+            expect.anything(),
+            expect.anything()
+        );
+
+        controller.emit.mockClear();
+        throttle.update({ value: 0 }, controller);
+        expect(controller.emit).toHaveBeenCalledWith(
+            'LeftTrigger:released',
+            { value: 0 },
+            throttle
+        );
+    });
+
+    it('does not re-emit when clamped value is unchanged', () => {
+        const throttle = new Throttle('RightTrigger');
+        const controller = createControllerSpy();
+        throttle.update({ value: 1.5 }, controller);
+        controller.emit.mockClear();
+        throttle.update({ value: 2 }, controller);
         expect(controller.emit).not.toHaveBeenCalled();
     });
 });
