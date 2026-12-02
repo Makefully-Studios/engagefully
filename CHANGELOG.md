@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-02
+
+### Changed
+
+- Slim webpack config (JS-only babel-loader; drop unused asset `file-loader` rules)
+- Babel preset-env follows package `browserslist` (single target source of truth)
+- Refresh `@babel/core`, `@babel/preset-env`, and `babel-loader`; remove unused `file-loader`
+- Align CI Node to 24 (same as release); release workflow continues to run `npm test` before publish
+
 ## [0.4.1] - 2026-12-02
 
 ### Changed
