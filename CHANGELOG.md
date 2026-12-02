@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-02
+
+### Changed
+
+- Build targets evergreen ES modules (drop IE11 / legacy Android-iOS Babel targets)
+- Remove deprecated `@babel/polyfill` from the webpack bundle entry
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

@@ -3,10 +3,10 @@
     [
       "@babel/preset-env",
       {
+        "bugfixes": true,
+        "modules": false,
         "targets": {
-          "android": 4,
-          "ios": 8,
-          "ie": 11
+          "esmodules": true
         }
       }
     ]

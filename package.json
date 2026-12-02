@@ -1,6 +1,6 @@
 {
   "name": "@makefully/engagefully",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Device-agnostic input: keyboard/gamepad/pointer → Button/Joystick, plus ActionMap logical bindings.",
   "main": "./lib/engagefully.js",
   "module": "./src/index.js",
@@ -52,13 +52,16 @@
     "Derek Detweiler <derek@makefullystudios.com>"
   ],
   "license": "MIT",
+  "browserslist": [
+    "defaults and supports es6-module",
+    "not dead"
+  ],
   "dependencies": {
     "broadcast-channel": "^4.10.0",
     "events": "^3.3.0"
   },
   "devDependencies": {
     "@babel/core": "^7.4.3",
-    "@babel/polyfill": "^7.0.0",
     "@babel/preset-env": "^7.4.3",
     "babel-loader": "^8.0.2",
     "file-loader": "^6.2.0",

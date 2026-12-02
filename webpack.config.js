@@ -13,7 +13,7 @@ module.exports = (env) => ({
     },
 
     entry: {
-        "engagefully": ['@babel/polyfill', path.join(__dirname, '/src/index.js')]
+        engagefully: path.join(__dirname, '/src/index.js')
     },
 
     output: {

@@ -12,6 +12,8 @@ npm install @makefully/engagefully
 
 Bundlers (Vite, etc.) may need the Node `events` polyfill — it is declared as a dependency of this package.
 
+The published `lib` bundle targets evergreen browsers (ES modules). Prefer the package `import` entry (`src`) with your app bundler when possible.
+
 ## Quickstart
 
 ```js
