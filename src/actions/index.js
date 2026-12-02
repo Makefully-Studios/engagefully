@@ -10,6 +10,7 @@ import Drop from './Drop';
 import PageAction from './PageAction';
 import Pointer from './Pointer';
 import Joystick from './Joystick';
+import Wheel from './Wheel';
  
 export default {
     Amount,
@@ -19,6 +20,7 @@ export default {
     Drop,
     PageAction,
     Pointer,
-    Joystick
+    Joystick,
+    Wheel
 };
  

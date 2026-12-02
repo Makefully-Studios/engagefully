@@ -77,9 +77,23 @@ Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `p
 | Keyboard | `KeyW`, `Space`, `ArrowUp` (`event.code`) |
 | Gamepad | `AButton`, `BButton`, `XButton`, `YButton`, `LeftStick`, `UpDPad`, … |
 | Pointer | `Pointer` |
+| Wheel | `Wheel` (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`, cursor `x` / `y`) |
 | Speech (experimental) | `SpeechTranscript` (`Data`); mapped ids e.g. `SayTake` (`Button`), `SayThrottle` (`Amount`), `SayMoveStick` (`Joystick`) |
 
 You can still listen to physical ids on `Controller` directly (`KeyW:pressed`, `poll('Space')`).
+
+### Wheel
+
+`Wheel` is a typed action for scroll ticks (mouse wheel, trackpad scroll, or any device that emits `type: 'Wheel'`). Unlike `Amount` / `Joystick`, it **emits on every update** so repeated identical deltas still fire.
+
+```js
+const wheel = new devices.WheelDevice(window, 'Wheel', { preventDefault: true });
+const controller = new Controller([wheel /*, … */]);
+
+controller.on('Wheel', (e) => {
+  // e.deltaY > 0 → scroll down (typical); e.deltaMode is DOM delta mode
+});
+```
 
 ### SpeechDevice (experimental)
 
@@ -121,7 +135,7 @@ controller.on('SpeechTranscript', (e) => {
 
 ## Devices
 
-**First-class:** `KeyboardDevice`, `GamepadDevice`, `PointerDevice`
+**First-class:** `KeyboardDevice`, `GamepadDevice`, `PointerDevice`, `WheelDevice`
 
 **Also included (experimental):** `BLEDevice`, `FabricDevice`, `PixiDevice`, `PageDevice`, `SpeechDevice`
 

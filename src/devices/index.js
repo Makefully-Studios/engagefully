@@ -10,6 +10,7 @@ import PageDevice from './PageDevice';
 import PixiDevice from './PixiDevice';
 import PointerDevice from './PointerDevice';
 import SpeechDevice from './SpeechDevice';
+import WheelDevice from './WheelDevice';
  
 export default {
     BLEDevice,
@@ -19,6 +20,7 @@ export default {
     PageDevice,
     PixiDevice,
     PointerDevice,
-    SpeechDevice
+    SpeechDevice,
+    WheelDevice
 };
  

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `Wheel` action — scroll/wheel ticks (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`); emits on every update
+- `WheelDevice` — DOM `wheel` events (mouse / trackpad scroll) with optional `preventDefault`
+
 ## [0.4.2] - 2026-12-02
 
 ### Changed

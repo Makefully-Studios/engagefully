@@ -4,6 +4,7 @@ import Button from '../src/actions/Button.js';
 import Data from '../src/actions/Data.js';
 import Amount from '../src/actions/Amount.js';
 import Joystick from '../src/actions/Joystick.js';
+import Wheel from '../src/actions/Wheel.js';
 
 function createControllerSpy () {
     const controller = new EventEmitter();
@@ -91,5 +92,23 @@ describe('Joystick', () => {
         controller.emit.mockClear();
         stick.update({ x: 0.2, y: -1 }, controller);
         expect(controller.emit).not.toHaveBeenCalled();
+    });
+});
+
+describe('Wheel', () => {
+    it('emits on every update including identical deltas', () => {
+        const wheel = new Wheel('Wheel');
+        const controller = createControllerSpy();
+        const tick = { deltaX: 0, deltaY: 100, deltaZ: 0, deltaMode: 0, x: 10, y: 20 };
+
+        wheel.update(tick, controller);
+        expect(wheel.deltaY).toBe(100);
+        expect(wheel.x).toBe(10);
+        expect(controller.emit).toHaveBeenCalledTimes(1);
+
+        controller.emit.mockClear();
+        wheel.update(tick, controller);
+        expect(controller.emit).toHaveBeenCalledTimes(1);
+        expect(wheel.poll()).toMatchObject({ deltaY: 100, x: 10, y: 20 });
     });
 });
