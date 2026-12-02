@@ -126,9 +126,6 @@ jobs:
           tag_name: v${{ needs.detect-version.outputs.version }}
           name: ${{ needs.detect-version.outputs.version }}
           body_path: release-notes.md
-          files: |
-            lib/engagefully.js
-          fail_on_unmatched_files: false
           generate_release_notes: false
           make_latest: true
           preserve_order: true

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "declaration": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "rootDir": "src",
+    "outDir": "types",
+    "skipLibCheck": true,
+    "maxNodeModuleJsDepth": 0,
+    "resolveJsonModule": true,
+    "strict": false
+  },
+  "include": ["src/**/*.js"],
+  "exclude": ["src/devices/BLEDevice.js", "src/devices/specs/**"]
+}

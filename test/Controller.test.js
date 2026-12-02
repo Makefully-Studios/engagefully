@@ -136,4 +136,24 @@ describe('Controller', () => {
             expect(controller.preferredInput).toBe('gamepad');
         });
     });
+
+    it('dispose destroys devices and clears listeners', () => {
+        const device = createFakeDevice();
+        device.destroy = vi.fn();
+        const controller = new Controller([device]);
+        const pressed = vi.fn();
+        controller.on('Space:pressed', pressed);
+
+        controller.dispose();
+        expect(device.destroy).toHaveBeenCalled();
+        expect(controller.devices).toHaveLength(0);
+
+        emitUpdated(device, {
+            control: 'Space',
+            device: 'Keyboard',
+            type: 'Button',
+            value: 1
+        });
+        expect(pressed).not.toHaveBeenCalled();
+    });
 });

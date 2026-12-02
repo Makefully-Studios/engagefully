@@ -1,22 +1,23 @@
 /**
  * @namespace engagefully
  */
-/* global window */
-import Controller from './Controller';
-import ActionMap from './ActionMap';
-import actions from './actions';
-import devices from './devices';
-import { quantizeStick } from './utils/quantizeStick';
-import { focusGate } from './utils/focusGate';
+import Controller from './Controller.js';
+import ActionMap from './ActionMap.js';
+import actions from './actions/index.js';
+import devices from './devices/index.js';
+import { quantizeStick } from './utils/quantizeStick.js';
+import { focusGate } from './utils/focusGate.js';
 
-window.engagefully = {
-    Controller,
-    ActionMap,
-    actions,
-    devices,
-    quantizeStick,
-    focusGate
-};
+if (typeof window !== 'undefined') {
+    /** @type {any} */ (window).engagefully = {
+        Controller,
+        ActionMap,
+        actions,
+        devices,
+        quantizeStick,
+        focusGate
+    };
+}
 
 export {
     Controller,

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+### Breaking
+
+- Package is **ESM-only** (`"type": "module"`) with explicit `.js` import specifiers
+- Removed the webpack `lib/engagefully.js` browser bundle (and webpack/babel toolchain)
+- Prefer `import` from `@makefully/engagefully` via your bundler or Node ESM
+- `PageDevice` / `PageAction` use native `BroadcastChannel` (removed `broadcast-channel` dependency)
+
+### Added
+
+- Shipped TypeScript declarations (`types/`) generated from JSDoc + `checkJs`
+- Device `destroy()` lifecycle; `Controller.dispose()` destroys attached devices
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

@@ -45,5 +45,15 @@ describe('KeyboardDevice', () => {
         expect(pressed).toHaveBeenCalledTimes(1);
         expect(released).toHaveBeenCalledTimes(1);
         expect(controller.poll('Space')).toBe(0);
+        controller.dispose();
+    });
+
+    it('destroy removes keyboard listeners', () => {
+        const device = new KeyboardDevice();
+        const updates = [];
+        device.on('updated', (e) => updates.push(e));
+        device.destroy();
+        dispatchKey('keydown', 'KeyA');
+        expect(updates).toHaveLength(0);
     });
 });

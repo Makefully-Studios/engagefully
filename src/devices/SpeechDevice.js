@@ -16,7 +16,8 @@ function getSpeechRecognitionCtor () {
         return null;
     }
 
-    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    const w = /** @type {any} */ (window);
+    return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
 function normalizeUtterance (text) {

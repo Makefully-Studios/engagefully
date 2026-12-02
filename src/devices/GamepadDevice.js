@@ -76,9 +76,11 @@ const
     },
     standardizedGamepads = [];
 
-window.addEventListener("gamepadconnected", () => {
-    updateGamepads();
-});
+if (typeof window !== 'undefined') {
+    window.addEventListener('gamepadconnected', () => {
+        updateGamepads();
+    });
+}
 
 class Gamepad extends EventEmitter {
     constructor (gamepad, id = '', deadzone = 0.1) {
@@ -165,14 +167,16 @@ class GamepadDevice extends EventEmitter {
     constructor () {
         super();
 
+        /** @type {string} */
         this.inputMethod = 'gamepad';
         this.eventHandlers = [];
 
-        window.addEventListener("gamepadconnected", () => {
+        this._onConnected = () => {
             this.emit('input-activity', 'gamepad');
             this.updateGamepads();
-        });
+        };
 
+        window.addEventListener('gamepadconnected', this._onConnected);
         this.updateGamepads();
     }
 
@@ -183,19 +187,30 @@ class GamepadDevice extends EventEmitter {
         this.eventHandlers.length = 0;
 
         for (let i = 0; i < standardizedGamepads.length; i++) {
-            const
-                handler = (event) => {
-                    this.emit('updated', event);
-                };
+            const handler = (event) => {
+                this.emit('updated', event);
+            };
 
             standardizedGamepads[i].on('updated', handler);
 
             this.eventHandlers.push({
                 gamepad: standardizedGamepads[i],
                 handler
-            })
+            });
         }
     }
-};
+
+    /**
+     * Unhooks this instance. Module-level gamepad rAF polling remains process-global.
+     */
+    destroy () {
+        window.removeEventListener('gamepadconnected', this._onConnected);
+        for (let i = 0; i < this.eventHandlers.length; i++) {
+            this.eventHandlers[i].gamepad.off('updated', this.eventHandlers[i].handler);
+        }
+        this.eventHandlers.length = 0;
+        this.removeAllListeners();
+    }
+}
 
 export default GamepadDevice;

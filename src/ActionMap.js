@@ -38,7 +38,7 @@ function isKeyboardControl (control) {
 /**
  * Map many physical controls onto named logical actions.
  *
- * @param {import('./Controller').default} controller
+ * @param {import('./Controller.js').default} controller
  * @param {Record<string, Array<string|{ control: string, data?: * }>>} bindings
  * @param {{
  *   enabled?: () => boolean,

@@ -1,6 +1,5 @@
 import EventEmitter from 'events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BroadcastChannel } from 'broadcast-channel';
 import PageDevice from '../src/devices/PageDevice.js';
 import FabricDevice from '../src/devices/FabricDevice.js';
 import PixiDevice from '../src/devices/PixiDevice.js';
@@ -8,7 +7,6 @@ import BLEDevice from '../src/devices/BLEDevice.js';
 
 describe('experimental devices (smoke)', () => {
     afterEach(async () => {
-        // Allow BroadcastChannel instances to settle between tests.
         await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -24,18 +22,16 @@ describe('experimental devices (smoke)', () => {
             type: 'Button',
             value: 1
         };
-        await peer.postMessage(payload);
+        peer.postMessage(payload);
 
         await vi.waitFor(() => {
             expect(updates.length).toBeGreaterThan(0);
         });
 
-        // broadcast-channel may deliver the payload directly or as event.data
-        const got = updates[0];
-        expect(got === payload || got?.data === payload || got?.control === 'RemoteButton').toBe(true);
+        expect(updates[0]).toMatchObject(payload);
 
-        await peer.close();
-        await device.channel.close();
+        peer.close();
+        device.destroy();
     });
 
     it('FabricDevice emits Pointer/Drop-shaped updates from a fabric-like target', () => {

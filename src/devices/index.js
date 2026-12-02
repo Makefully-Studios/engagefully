@@ -2,16 +2,16 @@
  * @namespace devices
  * @memberof engagefully
  */
-import BLEDevice from './BLEDevice';
-import FabricDevice from './FabricDevice';
-import GamepadDevice from './GamepadDevice';
-import KeyboardDevice from './KeyboardDevice';
-import PageDevice from './PageDevice';
-import PixiDevice from './PixiDevice';
-import PointerDevice from './PointerDevice';
-import SpeechDevice from './SpeechDevice';
-import WheelDevice from './WheelDevice';
- 
+import BLEDevice from './BLEDevice.js';
+import FabricDevice from './FabricDevice.js';
+import GamepadDevice from './GamepadDevice.js';
+import KeyboardDevice from './KeyboardDevice.js';
+import PageDevice from './PageDevice.js';
+import PixiDevice from './PixiDevice.js';
+import PointerDevice from './PointerDevice.js';
+import SpeechDevice from './SpeechDevice.js';
+import WheelDevice from './WheelDevice.js';
+
 export default {
     BLEDevice,
     FabricDevice,
@@ -23,4 +23,3 @@ export default {
     SpeechDevice,
     WheelDevice
 };
- 

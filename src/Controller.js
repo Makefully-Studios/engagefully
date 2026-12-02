@@ -1,8 +1,13 @@
 import EventEmitter from 'events';
-import controlMap from "./actions/index";
+import controlMap from './actions/index.js';
 
 const POINTER_TYPES = new Set(['mouse', 'touch', 'pen']);
 
+/**
+ * @param {{ inputMethod?: string }} device
+ * @param {{ inputMethod?: string, event?: { pointerType?: string } }} [event]
+ * @returns {string | null}
+ */
 function resolveInputMethod (device, event) {
     if (event?.inputMethod) {
         return event.inputMethod;
@@ -21,16 +26,25 @@ function resolveInputMethod (device, event) {
     return deviceMethod || null;
 }
 
+/**
+ * Aggregates devices into typed controls and tracks input precedence.
+ */
 class Controller extends EventEmitter {
+    /**
+     * @param {import('events').EventEmitter[]} [devices]
+     * @param {Record<string, new (id: string) => { update: Function, poll?: Function }>} [controlClasses]
+     */
     constructor (devices = [], controlClasses = {}) {
         super();
 
+        /** @type {Array<import('events').EventEmitter & { destroy?: () => void, inputMethod?: string }>} */
         this.devices = [];
+        /** @type {Record<string, { update: Function, poll?: Function }>} */
         this.controls = {};
         /** @type {string[]} Most recent input method at index 0. */
         this.inputPrecedence = [];
+        this._disposed = false;
 
-        // Set up control map with type to class conversions
         this.controlMap = {
             ...controlMap,
             ...controlClasses
@@ -39,6 +53,7 @@ class Controller extends EventEmitter {
         devices.forEach((device) => this.addDevice(device));
     }
 
+    /** @returns {string | null} */
     get preferredInput () {
         return this.inputPrecedence[0] || null;
     }
@@ -60,26 +75,27 @@ class Controller extends EventEmitter {
         this.inputPrecedence.unshift(method);
         this.emit('input-precedence-updated', this.inputPrecedence);
     }
-    
+
+    /**
+     * @param {string} id
+     * @param {string} type
+     */
     addControl (id, type) {
-        const
-            Control = this.controlMap[type];
-    
+        const Control = this.controlMap[type];
+
         if (Control) {
-            const
-                control = this.controls[id] = new Control(id);
-
-            return control;
-        } else {
-            const
-                control = this.controls[id] = new this.controlMap.Data(id);
-
-            console.warn(`${id}: "${type}" has no associated control class. Using 'Data'.`);
-
+            const control = this.controls[id] = new Control(id);
             return control;
         }
+
+        const control = this.controls[id] = new this.controlMap.Data(id);
+        console.warn(`${id}: "${type}" has no associated control class. Using 'Data'.`);
+        return control;
     }
 
+    /**
+     * @param {import('events').EventEmitter & { destroy?: () => void, inputMethod?: string }} device
+     */
     addDevice (device) {
         this.devices.push(device);
 
@@ -93,13 +109,11 @@ class Controller extends EventEmitter {
                 this.noteInput(method);
             }
 
-            const
-                key = event.control;
+            const key = event.control;
             let control = this.controls[key];
-            
+
             if (!control) {
                 control = this.addControl(key, event.type);
-
                 if (!control) {
                     return;
                 }
@@ -109,9 +123,13 @@ class Controller extends EventEmitter {
         });
     }
 
+    /**
+     * @param {string} id
+     * @param {string} [type]
+     */
     getControl (id, type) {
         let control = this.controls[id];
-            
+
         if (!control && type) {
             control = this.addControl(id, type);
         }
@@ -119,9 +137,31 @@ class Controller extends EventEmitter {
         return control;
     }
 
+    /**
+     * @param {string} id
+     */
     poll (id) {
         return this.controls[id]?.poll?.();
     }
-};
+
+    /**
+     * Destroy attached devices and clear listeners.
+     */
+    dispose () {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
+
+        for (const device of this.devices) {
+            if (typeof device.destroy === 'function') {
+                device.destroy();
+            }
+        }
+        this.devices = [];
+        this.controls = {};
+        this.removeAllListeners();
+    }
+}
 
 export default Controller;

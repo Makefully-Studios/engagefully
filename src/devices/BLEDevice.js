@@ -1,7 +1,8 @@
+// @ts-nocheck — experimental Web Bluetooth / Cordova BLE surface.
 /* global console, navigator */
-import BLECharacteristics from './specs/ble-characteristics.json';
-import BLEDescriptors from './specs/ble-descriptors';
-import BLEFormats from './specs/ble-formats';
+import BLECharacteristics from './specs/ble-characteristics.json' with { type: 'json' };
+import BLEDescriptors from './specs/ble-descriptors.js';
+import BLEFormats from './specs/ble-formats.js';
 import EventEmitter from 'events';
 
 const
@@ -238,6 +239,16 @@ class CordovaBLEDevice extends EventEmitter {
 
         return this.writes[characteristicId](data);
     }
+
+    destroy () {
+        try {
+            this.disconnect();
+        } catch (_) {
+            /* ignore */
+        }
+        this.writes = {};
+        this.removeAllListeners();
+    }
 }
 
 class WebkitBLEDevice extends EventEmitter {
@@ -434,6 +445,16 @@ class WebkitBLEDevice extends EventEmitter {
         }
 
         return this.writes[characteristicId](data);
+    }
+
+    destroy () {
+        try {
+            this.disconnect();
+        } catch (_) {
+            /* ignore */
+        }
+        this.writes = {};
+        this.removeAllListeners();
     }
 }
 

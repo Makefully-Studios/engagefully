@@ -2,7 +2,7 @@
 
 **Engagefully** by [Makefully](https://makefullystudios.com) turns keyboard, gamepad, pointer, and other devices into a single controller of typed actions (Button, Joystick, Pointer, …), plus a logical **ActionMap** for named game actions.
 
-> Early `0.x` API — expect breaking changes.
+> **1.x** — ESM-only package with shipped TypeScript types.
 
 ## Install
 
@@ -10,9 +10,7 @@
 npm install @makefully/engagefully
 ```
 
-Bundlers (Vite, etc.) may need the Node `events` polyfill — it is declared as a dependency of this package.
-
-The published `lib` bundle targets evergreen browsers (ES modules). Prefer the package `import` entry (`src`) with your app bundler when possible.
+ESM-only (`"type": "module"`). Bundlers (Vite, etc.) may need the Node `events` polyfill — it is declared as a dependency. TypeScript picks up types from the package `exports.types` entry (no separate `@types` package). The old webpack `lib/` script-tag bundle was removed in 1.0.
 
 ## Quickstart
 
@@ -69,6 +67,10 @@ controller.on('input-precedence-updated', (methods) => {
 - `input-precedence-updated` — fires when the preferred method changes
 
 Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `pen` via pointer, `speech`, …). Gamepad connect and speech mic-arm (`setActive(true)`) also bump preference. Turning a method off does not demote it.
+
+### Lifecycle
+
+Call `device.destroy()` (or `controller.dispose()`, which destroys all attached devices) when tearing down a scene / HMR. `ActionMap.dispose()` remains separate for map listeners. Gamepad module-level rAF polling is process-global and is not stopped by instance `destroy`.
 
 ### Physical control ids
 
@@ -153,7 +155,7 @@ Vitest + happy-dom. Watch mode: `npm run test:watch`.
 
 ## Publishing
 
-Bump `package.json` `version`, add a `## [x.y.z]` section to `CHANGELOG.md`, push `main`. CI publishes to npm (OIDC trusted publisher) and creates GitHub release `vX.Y.Z`.
+Bump `package.json` `version`, add a `## [x.y.z]` section to `CHANGELOG.md`, push `main`. CI runs tests, emits `types/` via `tsc`, publishes to npm (OIDC trusted publisher), and creates a GitHub release `vX.Y.Z`.
 
 ## License
 
