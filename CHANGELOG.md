@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
 ### Added
 
 - `Wheel` action — scroll/wheel ticks (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`); emits on every update
