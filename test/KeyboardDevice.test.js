@@ -56,4 +56,39 @@ describe('KeyboardDevice', () => {
         dispatchKey('keydown', 'KeyA');
         expect(updates).toHaveLength(0);
     });
+
+    it('synthesizes releases on contextmenu so poll returns 0', () => {
+        const device = new KeyboardDevice();
+        const controller = new Controller([device]);
+        const released = vi.fn();
+        controller.on('KeyW:released', released);
+
+        dispatchKey('keydown', 'KeyW');
+        expect(controller.poll('KeyW')).toBe(1);
+
+        document.dispatchEvent(new Event('contextmenu'));
+
+        expect(released).toHaveBeenCalledTimes(1);
+        expect(controller.poll('KeyW')).toBe(0);
+        controller.dispose();
+    });
+
+    it('does not double-track key repeats in the pressed set', () => {
+        const device = new KeyboardDevice('Keyboard');
+        const updates = [];
+        device.on('updated', (e) => updates.push(e));
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true }));
+        window.dispatchEvent(new KeyboardEvent('keydown', {
+            code: 'KeyA',
+            bubbles: true,
+            repeat: true
+        }));
+
+        expect(device._pressed.size).toBe(1);
+        document.dispatchEvent(new Event('contextmenu'));
+        expect(updates.filter((e) => e.value === 0)).toHaveLength(1);
+        expect(device._pressed.size).toBe(0);
+        device.destroy();
+    });
 });

@@ -1,4 +1,5 @@
 import EventEmitter from 'events';
+import { onFocusLoss } from '../utils/onFocusLoss.js';
 
 /** Delay before restarting after a natural session end (Chrome teardown race). */
 const RESTART_DELAY_MS = 250;
@@ -97,13 +98,9 @@ class SpeechDevice extends EventEmitter {
         this._warmResult = null;
         this._warmPromise = null;
 
-        this._onBlur = () => {
+        this._disposeFocusLoss = onFocusLoss(() => {
             this.setActive(false);
-        };
-
-        if (typeof window !== 'undefined') {
-            window.addEventListener('blur', this._onBlur);
-        }
+        }, { contextmenu: false });
     }
 
     setMappings (mappings) {
@@ -144,8 +141,9 @@ class SpeechDevice extends EventEmitter {
     destroy () {
         this._destroyed = true;
 
-        if (typeof window !== 'undefined') {
-            window.removeEventListener('blur', this._onBlur);
+        if (this._disposeFocusLoss) {
+            this._disposeFocusLoss();
+            this._disposeFocusLoss = null;
         }
 
         this._clearRestartTimer();

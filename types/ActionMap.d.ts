@@ -32,7 +32,7 @@ declare class ActionMap extends EventEmitter<any> {
     _wasEnabled: boolean;
     _raf: number;
     _onKeyDownCapture: (event: any) => void;
-    _onBlur: () => void;
+    _disposeFocusLoss: () => void;
     _applyBindings(bindings: any): void;
     _keyboardCodes: Set<any>;
     _isEnabled(): any;

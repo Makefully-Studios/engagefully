@@ -21,6 +21,7 @@ import {
   devices,
   quantizeStick,
   focusGate,
+  onFocusLoss,
 } from '@makefully/engagefully';
 
 const controller = new Controller([
@@ -71,6 +72,8 @@ Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `p
 ### Lifecycle
 
 Call `device.destroy()` (or `controller.dispose()`, which destroys all attached devices) when tearing down a scene / HMR. `ActionMap.dispose()` remains separate for map listeners. Gamepad module-level rAF polling is process-global and is not stopped by instance `destroy`.
+
+Held keyboard / pointer / ActionMap state also clears on focus-loss (`blur`, `pagehide`, tab `visibilityState === 'hidden'`, and `contextmenu`). Devices synthesize physical releases so `poll()` and `:released` stay consistent when the browser swallows `keyup` / `pointerup`. Speech recognition disarms on hide/blur only (not right-click).
 
 ### Physical control ids
 
@@ -133,11 +136,13 @@ controller.on('SpeechTranscript', (e) => {
 - `held(action)` / `heldEvent(action)` / `clearHeld()` / `dispose()`.
 - `preventDefault: true` captures keyboard codes in the map so Space/arrows don’t scroll the page.
 - `enabled` (e.g. `focusGate`) ignores presses while typing or when chrome blocks input.
+- `clearHeld()` also runs automatically on focus-loss (including `contextmenu`) so `:held` does not stick after a right-click menu or tab hide.
 
 ### Utils
 
 - **`quantizeStick(x, y, { sectors, deadzone, forward })`** → `{ sector }` or `null`
 - **`focusGate({ extra })`** → `() => boolean` for `ActionMap` `enabled`
+- **`onFocusLoss(handler, { contextmenu })`** → `dispose()`; shared blur/pagehide/visibility/(optional)contextmenu registration
 
 ## Devices
 

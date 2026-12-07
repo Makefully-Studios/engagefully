@@ -12,9 +12,13 @@ declare class PointerDevice extends EventEmitter<any> {
     inputMethod: string;
     pressed: number;
     target: EventTarget;
+    _device: string;
+    _emitPointer: (event: any, value: any) => void;
     _onDown: (event: any) => void;
     _onMove: (event: any) => void;
     _onUp: (event: any) => void;
+    _onCancelOrLost: (event: any) => void;
+    _disposeFocusLoss: () => void;
     destroy(): void;
 }
 import EventEmitter from 'events';

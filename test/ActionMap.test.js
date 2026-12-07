@@ -142,6 +142,44 @@ describe('ActionMap', () => {
         actions.dispose();
     });
 
+    it('clears held on contextmenu and visibility hidden', () => {
+        const device = createFakeDevice();
+        const controller = new Controller([device]);
+        const actions = new ActionMap(controller, {
+            take: ['Space']
+        }, { autoTick: false });
+
+        const released = vi.fn();
+        actions.on('take:released', released);
+
+        press(device, 'Space');
+        expect(actions.held('take')).toBe(true);
+
+        document.dispatchEvent(new Event('contextmenu'));
+        expect(released).toHaveBeenCalledTimes(1);
+        expect(actions.held('take')).toBe(false);
+
+        // Physical Button still reads 1 after ActionMap-only clearHeld; release
+        // first so a new press can re-arm the logical action.
+        release(device, 'Space');
+        press(device, 'Space');
+        expect(actions.held('take')).toBe(true);
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'hidden'
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(released).toHaveBeenCalledTimes(2);
+        expect(actions.held('take')).toBe(false);
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'visible'
+        });
+        actions.dispose();
+    });
+
     it('dispose removes listeners and stops ticking', () => {
         const device = createFakeDevice();
         const controller = new Controller([device]);

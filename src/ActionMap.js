@@ -1,4 +1,5 @@
 import EventEmitter from 'events';
+import { onFocusLoss } from './utils/onFocusLoss.js';
 
 /**
  * Normalize a binding entry to { control, data }.
@@ -81,10 +82,9 @@ class ActionMap extends EventEmitter {
             window.addEventListener('keydown', this._onKeyDownCapture, true);
         }
 
-        this._onBlur = () => {
+        this._disposeFocusLoss = onFocusLoss(() => {
             this.clearHeld();
-        };
-        window.addEventListener('blur', this._onBlur);
+        }, { contextmenu: true });
 
         if (this.autoTick) {
             const tick = () => {
@@ -253,7 +253,10 @@ class ActionMap extends EventEmitter {
         if (this._onKeyDownCapture) {
             window.removeEventListener('keydown', this._onKeyDownCapture, true);
         }
-        window.removeEventListener('blur', this._onBlur);
+        if (this._disposeFocusLoss) {
+            this._disposeFocusLoss();
+            this._disposeFocusLoss = null;
+        }
         this.removeAllListeners();
     }
 }

@@ -4,5 +4,6 @@ import actions from './actions/index.js';
 import devices from './devices/index.js';
 import { quantizeStick } from './utils/quantizeStick.js';
 import { focusGate } from './utils/focusGate.js';
-export { Controller, ActionMap, actions, devices, quantizeStick, focusGate };
+import { onFocusLoss } from './utils/onFocusLoss.js';
+export { Controller, ActionMap, actions, devices, quantizeStick, focusGate, onFocusLoss };
 //# sourceMappingURL=index.d.ts.map

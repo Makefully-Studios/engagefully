@@ -52,5 +52,34 @@ describe('PointerDevice', () => {
         expect(onPointer).toHaveBeenCalled();
         expect(controller.getControl('Pointer').value).toBe(1);
         expect(controller.getControl('Pointer').x).toBe(5);
+        controller.dispose();
+    });
+
+    it('releases on pointercancel', () => {
+        target = document.createElement('div');
+        document.body.appendChild(target);
+        const device = new PointerDevice(target);
+        const updates = [];
+        device.on('updated', (e) => updates.push(e));
+
+        target.dispatchEvent(pointerEvent('pointerdown', 1, 2));
+        expect(device.pressed).toBe(1);
+
+        target.dispatchEvent(pointerEvent('pointercancel', 1, 2));
+        expect(device.pressed).toBe(0);
+        expect(updates.at(-1)).toMatchObject({ value: 0 });
+        device.destroy();
+    });
+
+    it('releases on focus-loss / contextmenu while pressed', () => {
+        target = document.createElement('div');
+        document.body.appendChild(target);
+        const device = new PointerDevice(target);
+        target.dispatchEvent(pointerEvent('pointerdown', 3, 4));
+        expect(device.pressed).toBe(1);
+
+        document.dispatchEvent(new Event('contextmenu'));
+        expect(device.pressed).toBe(0);
+        device.destroy();
     });
 });

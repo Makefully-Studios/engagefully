@@ -7,6 +7,7 @@ import actions from './actions/index.js';
 import devices from './devices/index.js';
 import { quantizeStick } from './utils/quantizeStick.js';
 import { focusGate } from './utils/focusGate.js';
+import { onFocusLoss } from './utils/onFocusLoss.js';
 
 if (typeof window !== 'undefined') {
     /** @type {any} */ (window).engagefully = {
@@ -15,7 +16,8 @@ if (typeof window !== 'undefined') {
         actions,
         devices,
         quantizeStick,
-        focusGate
+        focusGate,
+        onFocusLoss
     };
 }
 
@@ -25,5 +27,6 @@ export {
     actions,
     devices,
     quantizeStick,
-    focusGate
+    focusGate,
+    onFocusLoss
 };

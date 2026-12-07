@@ -40,7 +40,7 @@ declare class SpeechDevice extends EventEmitter<any> {
     _startWatchTimer: any;
     _warmResult: boolean;
     _warmPromise: any;
-    _onBlur: () => void;
+    _disposeFocusLoss: () => void;
     setMappings(mappings: any): void;
     setActive(next: any): void;
     start(): void;

@@ -291,4 +291,35 @@ describe('SpeechDevice', () => {
 
         speech.destroy();
     });
+
+    it('deactivates on blur/pagehide/visibility hidden but not contextmenu', async () => {
+        const speech = new SpeechDevice();
+        speech._warmResult = true;
+        await armAndReady(speech, fake);
+        expect(speech._active).toBe(true);
+
+        document.dispatchEvent(new Event('contextmenu'));
+        expect(speech._active).toBe(true);
+
+        window.dispatchEvent(new Event('blur'));
+        expect(speech._active).toBe(false);
+
+        speech.setActive(true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushMicrotasks();
+        expect(speech._active).toBe(true);
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'hidden'
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(speech._active).toBe(false);
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'visible'
+        });
+        speech.destroy();
+    });
 });

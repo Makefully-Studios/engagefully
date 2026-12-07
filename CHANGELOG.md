@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-07
+
+### Fixed
+
+- Release stuck held input when the browser swallows `keyup` / `pointerup`: ActionMap `clearHeld`, KeyboardDevice synthetic Button releases, and PointerDevice press clear on `blur` / `pagehide` / tab hidden / `contextmenu`
+- PointerDevice also releases on `pointercancel` and `lostpointercapture`
+- SpeechDevice disarms recognition on blur/pagehide/visibility hidden (not on `contextmenu`)
+
+### Added
+
+- `onFocusLoss(handler, { contextmenu })` util (per-registration dispose) exported from the package root
+
 ## [1.0.0] - 2026-12-02
 
 ### Breaking
