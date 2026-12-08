@@ -71,7 +71,45 @@ Methods come from device activity (`keyboard`, `gamepad`, `mouse` / `touch` / `p
 
 ### Lifecycle
 
-Call `device.destroy()` (or `controller.dispose()`, which destroys all attached devices) when tearing down a scene / HMR. `ActionMap.dispose()` remains separate for map listeners. Gamepad module-level rAF polling is process-global and is not stopped by instance `destroy`.
+Call `device.destroy()` (or `controller.dispose()`, which destroys all attached devices) when tearing down a scene / HMR. `ActionMap.dispose()` remains separate for map listeners. Gamepad polling is **refcounted**: it starts when the first `GamepadDevice` is constructed (and seeds already-connected pads) and stops when the last instance is destroyed.
+
+### Engine tick + remapping
+
+```js
+const actions = new ActionMap(controller, {
+  jump: ['Space', 'AButton'],
+  move: [{ control: 'LeftStick', sectors: 8 }],
+}, { autoTick: false, enabled: focusGate() });
+
+// Drive :held from your game loop:
+function tick () {
+  actions.tick();
+}
+
+// Runtime remap (e.g. settings UI / SpringRoll keyBinding bridge):
+actions.rebind('jump', ['KeyJ', 'AButton']);
+actions.setBindings({ jump: ['Space'], move: ['KeyW'] });
+```
+
+### VirtualDevice
+
+Inject synthetic Button / Throttle / Joystick input (HUD, on-screen sticks, sliders, tests) without Pixi knowledge:
+
+```js
+const virtual = new devices.VirtualDevice();
+const controller = new Controller([
+  new devices.KeyboardDevice(),
+  new devices.GamepadDevice(),
+  virtual,
+]);
+
+virtual.press('Jump');
+virtual.release('Jump');
+virtual.setThrottle('Boost', 0.7);          // same Throttle path as LeftTrigger
+virtual.setJoystick('VirtualStick', 0, -1); // same Joystick path as LeftStick
+```
+
+Use **one** `VirtualDevice` per host (HUD + tests + AI injectors). Same-screen seats are separate **control ids** (`P1Jump` / `P2Jump`), not separate device instances.
 
 Held keyboard / pointer / ActionMap state also clears on focus-loss (`blur`, `pagehide`, tab `visibilityState === 'hidden'`, and `contextmenu`). Devices synthesize physical releases so `poll()` and `:released` stay consistent when the browser swallows `keyup` / `pointerup`. Speech recognition disarms on hide/blur only (not right-click).
 
@@ -80,12 +118,32 @@ Held keyboard / pointer / ActionMap state also clears on focus-loss (`blur`, `pa
 | Device | Examples |
 |--------|----------|
 | Keyboard | `KeyW`, `Space`, `ArrowUp` (`event.code`) |
-| Gamepad | `AButton`, `BButton`, …; `LeftTrigger` / `RightTrigger` (`Throttle` 0..1); `LeftStick`, `UpDPad`, … |
+| Gamepad | Unprefixed `AButton`, `LeftStick`, … (any pad, single-player); seat ids `Pad0.AButton`, `Pad1.LeftStick`, … (`padControl(index, face)`); triggers are `Throttle` 0..1 |
 | Pointer | `Pointer` |
 | Wheel | `Wheel` (`deltaX` / `deltaY` / `deltaZ`, `deltaMode`, cursor `x` / `y`) |
 | Speech (experimental) | `SpeechTranscript` (`Data`); mapped ids e.g. `SayTake` (`Button`), `SayThrottle` (`Amount`), `SayMoveStick` (`Joystick`) |
 
 You can still listen to physical ids on `Controller` directly (`KeyW:pressed`, `poll('Space')`).
+
+### Local multiplayer (two gamepads)
+
+Bind seats to `Pad{N}.*` only (unprefixed faces merge every pad—fine for single-player, wrong for seats):
+
+```js
+import { ActionMap, Controller, devices, padControl } from '@makefully/engagefully';
+
+const controller = new Controller([
+  new devices.KeyboardDevice(),
+  new devices.GamepadDevice(),
+]);
+
+const actions = new ActionMap(controller, {
+  'p1-jump': ['Space', padControl(0, 'AButton')],
+  'p2-jump': ['Enter', padControl(1, 'AButton')],
+  'p1-move': [{ control: padControl(0, 'LeftStick'), sectors: 8 }],
+  'p2-move': [{ control: padControl(1, 'LeftStick'), sectors: 8 }],
+});
+```
 
 ### Throttle
 

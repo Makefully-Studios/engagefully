@@ -1,3 +1,4 @@
+export { padControl };
 declare namespace _default {
     export { BLEDevice };
     export { FabricDevice };
@@ -7,9 +8,12 @@ declare namespace _default {
     export { PixiDevice };
     export { PointerDevice };
     export { SpeechDevice };
+    export { VirtualDevice };
     export { WheelDevice };
+    export { padControl };
 }
 export default _default;
+import { padControl } from './GamepadDevice.js';
 import BLEDevice from './BLEDevice.js';
 import FabricDevice from './FabricDevice.js';
 import GamepadDevice from './GamepadDevice.js';
@@ -18,5 +22,6 @@ import PageDevice from './PageDevice.js';
 import PixiDevice from './PixiDevice.js';
 import PointerDevice from './PointerDevice.js';
 import SpeechDevice from './SpeechDevice.js';
+import VirtualDevice from './VirtualDevice.js';
 import WheelDevice from './WheelDevice.js';
 //# sourceMappingURL=index.d.ts.map

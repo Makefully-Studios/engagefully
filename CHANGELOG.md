@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- **Gamepad seats:** each pad emits `Pad{index}.{Face}` (`Pad0.AButton`, `Pad1.LeftStick`, …) for local multiplayer, plus the unprefixed face (`AButton`, …) as a single-player “any pad” alias
+- `padControl(index, face)` helper and `devices.padControl`
+- Events include `padIndex` and `face` for debugging
+
+### Notes
+
+- One shared `VirtualDevice` per host remains correct for HUD / AI; namespace **control ids** (and ActionMap actions) per seat—do not create a VirtualDevice per widget or player
+
+## [1.1.0] - 2026-12-07
+
+### Added
+
+- Public `ActionMap.tick()` for engine-driven `:held` when `autoTick: false`
+- `ActionMap.setBindings()` / `ActionMap.rebind(action, controls)` for runtime remapping
+- Stick → ActionMap bindings: `{ control: 'LeftStick', sectors: 8 }` (optional `sector`, `deadzone`, `forward`); events include `data.sector`
+- `VirtualDevice` — `press` / `release` (Button), `setThrottle` (Throttle 0..1), and `setJoystick` (Joystick) for HUD, virtual sticks/sliders, tests, and AI
+- Refcounted gamepad polling: starts on `GamepadDevice` construct (seeds already-connected pads) and stops when the last device is destroyed
+
+### Changed
+
+- `devices` export includes `VirtualDevice`
+
 ## [1.0.1] - 2026-12-07
 
 ### Fixed

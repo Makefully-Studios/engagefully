@@ -4,13 +4,16 @@
  */
 import BLEDevice from './BLEDevice.js';
 import FabricDevice from './FabricDevice.js';
-import GamepadDevice from './GamepadDevice.js';
+import GamepadDevice, {padControl} from './GamepadDevice.js';
 import KeyboardDevice from './KeyboardDevice.js';
 import PageDevice from './PageDevice.js';
 import PixiDevice from './PixiDevice.js';
 import PointerDevice from './PointerDevice.js';
 import SpeechDevice from './SpeechDevice.js';
+import VirtualDevice from './VirtualDevice.js';
 import WheelDevice from './WheelDevice.js';
+
+export {padControl};
 
 export default {
     BLEDevice,
@@ -21,5 +24,7 @@ export default {
     PixiDevice,
     PointerDevice,
     SpeechDevice,
-    WheelDevice
+    VirtualDevice,
+    WheelDevice,
+    padControl
 };

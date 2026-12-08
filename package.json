@@ -1,6 +1,6 @@
 {
   "name": "@makefully/engagefully",
-  "version": "1.0.1",
+  "version": "1.2.0",
   "description": "Device-agnostic input: keyboard/gamepad/pointer → Button/Joystick, plus ActionMap logical bindings.",
   "type": "module",
   "exports": {

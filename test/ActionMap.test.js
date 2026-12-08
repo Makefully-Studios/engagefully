@@ -92,7 +92,7 @@ describe('ActionMap', () => {
         enabled = false;
         // Tick observes enabled→false and clears held (a second press would not
         // re-emit Button while value stays 1).
-        actions._tick();
+        actions.tick();
         expect(released).toHaveBeenCalled();
         expect(actions.held('take')).toBe(false);
 
@@ -113,7 +113,7 @@ describe('ActionMap', () => {
         const held = vi.fn();
         actions.on('move:held', held);
         press(device, 'KeyW');
-        actions._tick();
+        actions.tick();
         expect(held).toHaveBeenCalledTimes(1);
 
         actions.dispose();
@@ -193,5 +193,76 @@ describe('ActionMap', () => {
 
         press(device, 'Space');
         expect(pressed).not.toHaveBeenCalled();
+    });
+
+    it('setBindings and rebind replace mappings', () => {
+        const device = createFakeDevice();
+        const controller = new Controller([device]);
+        const actions = new ActionMap(controller, {
+            take: ['Space']
+        }, { autoTick: false });
+
+        const pressed = vi.fn();
+        actions.on('take:pressed', pressed);
+
+        actions.rebind('take', ['KeyF']);
+        press(device, 'Space');
+        expect(pressed).not.toHaveBeenCalled();
+        release(device, 'Space');
+        press(device, 'KeyF');
+        expect(pressed).toHaveBeenCalledTimes(1);
+        release(device, 'KeyF');
+
+        actions.setBindings({ drop: ['Space'] });
+        const dropPressed = vi.fn();
+        actions.on('drop:pressed', dropPressed);
+        press(device, 'Space');
+        expect(dropPressed).toHaveBeenCalledTimes(1);
+
+        actions.dispose();
+    });
+
+    it('maps stick sectors onto logical actions', () => {
+        const device = createFakeDevice();
+        const controller = new Controller([device]);
+        const actions = new ActionMap(controller, {
+            move: [{ control: 'LeftStick', sectors: 4 }],
+            north: [{ control: 'LeftStick', sectors: 4, sector: 0 }]
+        }, { autoTick: false });
+
+        const movePressed = vi.fn();
+        const northPressed = vi.fn();
+        const moveReleased = vi.fn();
+        actions.on('move:pressed', movePressed);
+        actions.on('north:pressed', northPressed);
+        actions.on('move:released', moveReleased);
+
+        emitUpdated(device, {
+            control: 'LeftStick',
+            device: 'Test',
+            type: 'Joystick',
+            x: 0,
+            y: -1
+        });
+
+        expect(movePressed).toHaveBeenCalledTimes(1);
+        expect(movePressed.mock.calls[0][0].data.sector).toBe(0);
+        expect(northPressed).toHaveBeenCalledTimes(1);
+        expect(actions.held('move')).toBe(true);
+        expect(actions.held('north')).toBe(true);
+
+        emitUpdated(device, {
+            control: 'LeftStick',
+            device: 'Test',
+            type: 'Joystick',
+            x: 0,
+            y: 0
+        });
+
+        expect(moveReleased).toHaveBeenCalled();
+        expect(actions.held('move')).toBe(false);
+        expect(actions.held('north')).toBe(false);
+
+        actions.dispose();
     });
 });

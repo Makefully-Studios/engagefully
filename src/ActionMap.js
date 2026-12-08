@@ -1,15 +1,30 @@
 import EventEmitter from 'events';
 import { onFocusLoss } from './utils/onFocusLoss.js';
+import { quantizeStick } from './utils/quantizeStick.js';
 
 /**
- * Normalize a binding entry to { control, data }.
- * @param {string|{ control: string, data?: * }} entry
+ * Normalize a binding entry.
+ * @param {string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }} entry
  */
 function normalizeBinding (entry) {
     if (typeof entry === 'string') {
-        return { control: entry, data: undefined };
+        return {
+            control: entry,
+            data: undefined,
+            sectors: undefined,
+            sector: undefined,
+            deadzone: undefined,
+            forward: undefined
+        };
     }
-    return { control: entry.control, data: entry.data };
+    return {
+        control: entry.control,
+        data: entry.data,
+        sectors: entry.sectors,
+        sector: entry.sector,
+        deadzone: entry.deadzone,
+        forward: entry.forward
+    };
 }
 
 /**
@@ -36,11 +51,28 @@ function isKeyboardControl (control) {
     );
 }
 
+function isStickBinding (binding) {
+    return typeof binding.sectors === 'number' && binding.sectors > 0;
+}
+
+/**
+ * Synthetic hold id for a stick sector binding (unique per action/control/sector filter).
+ * @param {{ control: string, sectors: number, sector?: number }} binding
+ * @param {string} action
+ * @param {number} activeSector
+ */
+function stickHoldId (binding, action, activeSector) {
+    if (typeof binding.sector === 'number') {
+        return `${binding.control}#${action}@${binding.sector}`;
+    }
+    return `${binding.control}#${action}*${activeSector}`;
+}
+
 /**
  * Map many physical controls onto named logical actions.
  *
  * @param {import('./Controller.js').default} controller
- * @param {Record<string, Array<string|{ control: string, data?: * }>>} bindings
+ * @param {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>>} bindings
  * @param {{
  *   enabled?: () => boolean,
  *   preventDefault?: boolean,
@@ -58,18 +90,21 @@ class ActionMap extends EventEmitter {
         this.preventDefault = options.preventDefault !== false;
         this.autoTick = options.autoTick !== false;
 
-        /** @type {Map<string, Array<{ control: string, data?: * }>>} */
+        /** @type {Map<string, Array<ReturnType<typeof normalizeBinding>>>} */
         this._bindings = new Map();
-        /** control → [{ action, data }] */
+        /** control → [{ action, data }] for Button/Throttle edges */
         this._controlIndex = new Map();
         /** action → Set of currently held control ids */
         this._heldByAction = new Map();
         /** action → last event payload while held (for :held ticks) */
         this._lastEvent = new Map();
         this._listeners = [];
+        /** @type {Map<string, { sector: number | null, bindings: Array<{ action: string, binding: ReturnType<typeof normalizeBinding> }> }>} */
+        this._stickState = new Map();
         this._disposed = false;
         this._wasEnabled = true;
         this._raf = 0;
+        this._keyboardCodes = new Set();
 
         this._applyBindings(bindings);
 
@@ -90,13 +125,26 @@ class ActionMap extends EventEmitter {
             const tick = () => {
                 if (this._disposed) return;
                 this._raf = requestAnimationFrame(tick);
-                this._tick();
+                this._emitHeld();
             };
             this._raf = requestAnimationFrame(tick);
         }
     }
 
+    _clearBindingListeners () {
+        for (const { event, fn } of this._listeners) {
+            this.controller.off(event, fn);
+        }
+        this._listeners.length = 0;
+    }
+
     _applyBindings (bindings) {
+        this._clearBindingListeners();
+        this._bindings = new Map();
+        this._controlIndex = new Map();
+        this._heldByAction = new Map();
+        this._lastEvent = new Map();
+        this._stickState = new Map();
         this._keyboardCodes = new Set();
 
         for (const [action, entries] of Object.entries(bindings)) {
@@ -108,6 +156,20 @@ class ActionMap extends EventEmitter {
                 if (isKeyboardControl(binding.control)) {
                     this._keyboardCodes.add(binding.control);
                 }
+
+                if (isStickBinding(binding)) {
+                    let state = this._stickState.get(binding.control);
+                    if (!state) {
+                        state = { sector: null, bindings: [] };
+                        this._stickState.set(binding.control, state);
+                        const onStick = (raw) => this._onStickUpdate(binding.control, raw);
+                        this.controller.on(binding.control, onStick);
+                        this._listeners.push({ event: binding.control, fn: onStick });
+                    }
+                    state.bindings.push({ action, binding });
+                    continue;
+                }
+
                 let bucket = this._controlIndex.get(binding.control);
                 if (!bucket) {
                     bucket = [];
@@ -128,6 +190,46 @@ class ActionMap extends EventEmitter {
         }
     }
 
+    /**
+     * Replace all bindings. Clears held actions first.
+     * @param {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>>} bindings
+     */
+    setBindings (bindings = {}) {
+        if (this._disposed) return;
+        this.clearHeld();
+        this._applyBindings(bindings);
+    }
+
+    /**
+     * Replace bindings for a single action. Clears held state for that action first.
+     * @param {string} action
+     * @param {Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>} controls
+     */
+    rebind (action, controls = []) {
+        if (this._disposed) return;
+        /** @type {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>} */
+        const next = {};
+        for (const [name, list] of this._bindings) {
+            next[name] = list.map((b) => {
+                if (isStickBinding(b)) {
+                    return {
+                        control: b.control,
+                        data: b.data,
+                        sectors: b.sectors,
+                        sector: b.sector,
+                        deadzone: b.deadzone,
+                        forward: b.forward
+                    };
+                }
+                return b.data === undefined
+                    ? b.control
+                    : { control: b.control, data: b.data };
+            });
+        }
+        next[action] = controls;
+        this.setBindings(next);
+    }
+
     _isEnabled () {
         const on = this.enabled();
         if (this._wasEnabled && !on) {
@@ -144,23 +246,7 @@ class ActionMap extends EventEmitter {
         if (!targets) return;
 
         for (const { action, data } of targets) {
-            const held = this._heldByAction.get(action);
-            const wasEmpty = held.size === 0;
-            held.add(control);
-
-            const event = {
-                action,
-                control,
-                data,
-                device: raw?.device,
-                raw
-            };
-            this._lastEvent.set(action, event);
-
-            if (wasEmpty) {
-                this.emit(`${action}:pressed`, event);
-            }
-            this.emit(action, event);
+            this._holdControl(action, control, data, raw);
         }
     }
 
@@ -169,41 +255,151 @@ class ActionMap extends EventEmitter {
         if (!targets) return;
 
         for (const { action, data } of targets) {
-            const held = this._heldByAction.get(action);
-            if (!held.has(control)) continue;
-            held.delete(control);
+            this._releaseControl(action, control, data, raw);
+        }
+    }
 
-            const event = {
-                action,
-                control,
-                data,
-                device: raw?.device,
-                raw
-            };
+    _holdControl (action, control, data, raw) {
+        let held = this._heldByAction.get(action);
+        if (!held) {
+            held = new Set();
+            this._heldByAction.set(action, held);
+        }
+        const wasEmpty = held.size === 0;
+        held.add(control);
 
-            if (held.size === 0) {
-                this._lastEvent.delete(action);
-                this.emit(`${action}:released`, event);
-            } else {
-                // Prefer another still-held binding's data for subsequent held ticks.
-                const still = this._bindings.get(action) || [];
-                for (const b of still) {
-                    if (held.has(b.control)) {
-                        this._lastEvent.set(action, {
-                            action,
-                            control: b.control,
-                            data: b.data,
-                            device: raw?.device,
-                            raw
-                        });
-                        break;
-                    }
+        const event = {
+            action,
+            control,
+            data,
+            device: raw?.device,
+            raw
+        };
+        this._lastEvent.set(action, event);
+
+        if (wasEmpty) {
+            this.emit(`${action}:pressed`, event);
+        }
+        this.emit(action, event);
+    }
+
+    _releaseControl (action, control, data, raw) {
+        const held = this._heldByAction.get(action);
+        if (!held || !held.has(control)) return;
+        held.delete(control);
+
+        const event = {
+            action,
+            control,
+            data,
+            device: raw?.device,
+            raw
+        };
+
+        if (held.size === 0) {
+            this._lastEvent.delete(action);
+            this.emit(`${action}:released`, event);
+        } else {
+            const still = this._bindings.get(action) || [];
+            for (const b of still) {
+                const id = isStickBinding(b)
+                    ? [...held].find((h) => String(h).startsWith(`${b.control}#`))
+                    : b.control;
+                if (id && held.has(id)) {
+                    this._lastEvent.set(action, {
+                        action,
+                        control: b.control,
+                        data: isStickBinding(b)
+                            ? { ...(b.data || {}), sector: this._stickState.get(b.control)?.sector }
+                            : b.data,
+                        device: raw?.device,
+                        raw
+                    });
+                    break;
                 }
             }
         }
     }
 
-    _tick () {
+    _onStickUpdate (control, raw) {
+        const state = this._stickState.get(control);
+        if (!state) return;
+
+        const x = raw?.x ?? 0;
+        const y = raw?.y ?? 0;
+        const enabled = this._isEnabled();
+
+        for (const { action, binding } of state.bindings) {
+            const q = quantizeStick(x, y, {
+                sectors: binding.sectors,
+                deadzone: binding.deadzone,
+                forward: /** @type {'-y'|'+y'|undefined} */ (binding.forward)
+            });
+            const nextSector = q ? q.sector : null;
+            const prevKey = [...(this._heldByAction.get(action) || [])]
+                .find((id) => String(id).startsWith(`${control}#${action}`));
+            const prevSector = prevKey
+                ? Number(String(prevKey).includes('@')
+                    ? String(prevKey).split('@').pop()
+                    : String(prevKey).split('*').pop())
+                : null;
+
+            const matchesFilter = typeof binding.sector === 'number'
+                ? nextSector === binding.sector
+                : nextSector !== null;
+
+            if (!enabled) {
+                if (prevKey) {
+                    this._releaseControl(action, prevKey, {
+                        ...(binding.data || {}),
+                        sector: prevSector
+                    }, raw);
+                }
+                continue;
+            }
+
+            if (matchesFilter) {
+                const holdId = stickHoldId(binding, action, nextSector);
+                const data = { ...(binding.data || {}), sector: nextSector };
+                if (prevKey && prevKey !== holdId) {
+                    this._releaseControl(action, prevKey, {
+                        ...(binding.data || {}),
+                        sector: prevSector
+                    }, raw);
+                }
+                if (!prevKey || prevKey !== holdId) {
+                    this._holdControl(action, holdId, data, raw);
+                } else {
+                    // Same sector: refresh last event for :held
+                    this._lastEvent.set(action, {
+                        action,
+                        control: holdId,
+                        data,
+                        device: raw?.device,
+                        raw
+                    });
+                    this.emit(action, this._lastEvent.get(action));
+                }
+            } else if (prevKey) {
+                this._releaseControl(action, prevKey, {
+                    ...(binding.data || {}),
+                    sector: prevSector
+                }, raw);
+            }
+        }
+
+        // Track last quantized sector for the physical stick (first binding's sectors).
+        const sample = state.bindings[0]?.binding;
+        state.sector = sample
+            ? (quantizeStick(x, y, {
+                sectors: sample.sectors,
+                deadzone: sample.deadzone,
+                forward: /** @type {'-y'|'+y'|undefined} */ (sample.forward)
+            })?.sector ?? null)
+            : null;
+    }
+
+    _emitHeld () {
         if (!this._isEnabled()) return;
         for (const [action, held] of this._heldByAction) {
             if (held.size === 0) continue;
@@ -211,6 +407,14 @@ class ActionMap extends EventEmitter {
             if (!event) continue;
             this.emit(`${action}:held`, event);
         }
+    }
+
+    /**
+     * Emit `:held` for currently held actions. Call from the engine tick when `autoTick` is false.
+     */
+    tick () {
+        if (this._disposed) return;
+        this._emitHeld();
     }
 
     /**
@@ -240,16 +444,16 @@ class ActionMap extends EventEmitter {
             this._lastEvent.delete(action);
             this.emit(`${action}:released`, last || { action, control: null, data: undefined });
         }
+        for (const state of this._stickState.values()) {
+            state.sector = null;
+        }
     }
 
     dispose () {
         if (this._disposed) return;
         this._disposed = true;
         cancelAnimationFrame(this._raf);
-        for (const { event, fn } of this._listeners) {
-            this.controller.off(event, fn);
-        }
-        this._listeners.length = 0;
+        this._clearBindingListeners();
         if (this._onKeyDownCapture) {
             window.removeEventListener('keydown', this._onKeyDownCapture, true);
         }

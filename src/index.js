@@ -4,7 +4,7 @@
 import Controller from './Controller.js';
 import ActionMap from './ActionMap.js';
 import actions from './actions/index.js';
-import devices from './devices/index.js';
+import devices, { padControl } from './devices/index.js';
 import { quantizeStick } from './utils/quantizeStick.js';
 import { focusGate } from './utils/focusGate.js';
 import { onFocusLoss } from './utils/onFocusLoss.js';
@@ -15,6 +15,7 @@ if (typeof window !== 'undefined') {
         ActionMap,
         actions,
         devices,
+        padControl,
         quantizeStick,
         focusGate,
         onFocusLoss
@@ -26,6 +27,7 @@ export {
     ActionMap,
     actions,
     devices,
+    padControl,
     quantizeStick,
     focusGate,
     onFocusLoss
