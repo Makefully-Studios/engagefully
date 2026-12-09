@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Controller from '../src/Controller.js';
 import SpeechDevice from '../src/devices/SpeechDevice.js';
-import { installFakeSpeechRecognition } from './helpers.js';
+import { installFakeLanguageModel, installFakeSpeechRecognition } from './helpers.js';
 
 async function flushMicrotasks () {
     await Promise.resolve();
     await Promise.resolve();
+}
+
+async function waitForTranscript (getTranscripts, count = 1, timeoutMs = 500) {
+    const start = Date.now();
+    while (getTranscripts().length < count) {
+        if (Date.now() - start > timeoutMs) {
+            throw new Error(`timed out waiting for ${count} transcript(s)`);
+        }
+        await flushMicrotasks();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
 }
 
 async function armAndReady (speech, fake) {
@@ -107,6 +118,7 @@ describe('SpeechDevice', () => {
     });
 
     it('ignores unmatched finals for mapping but still emits transcript', async () => {
+        // No LanguageModel → semantic path skipped; immediate unmatched transcript.
         const speech = new SpeechDevice({
             mappings: [
                 { control: 'SayTake', type: 'Button', phrases: ['take'] }
@@ -127,6 +139,210 @@ describe('SpeechDevice', () => {
         expect(pressed).not.toHaveBeenCalled();
 
         speech.destroy();
+    });
+
+    it('semanticMatch false skips LanguageModel even when available', async () => {
+        const lm = installFakeLanguageModel({
+            promptResult: { control: 'SayTake' }
+        });
+        const speech = new SpeechDevice({
+            semanticMatch: false,
+            cooldownMs: 0,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take', 'grab'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const pressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', pressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('pick that up');
+        await flushMicrotasks();
+
+        expect(lm.promptCalls).toHaveLength(0);
+        expect(pressed).not.toHaveBeenCalled();
+        expect(transcripts[0].matchedControls).toEqual([]);
+
+        speech.destroy();
+        lm.uninstall();
+    });
+
+    it('semanticMatch maps paraphrases via LanguageModel to an existing control', async () => {
+        const lm = installFakeLanguageModel({
+            promptResult: { control: 'SayTake' }
+        });
+        expect(SpeechDevice.semanticMatchSupported()).toBe(true);
+
+        const speech = new SpeechDevice({
+            cooldownMs: 0,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take', 'grab', 'pick up'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const pressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', pressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('pick that up');
+        await waitForTranscript(() => transcripts, 1);
+
+        expect(lm.createCalls.length).toBeGreaterThan(0);
+        expect(lm.promptCalls.length).toBeGreaterThan(0);
+        expect(transcripts[0]).toMatchObject({
+            text: 'pick that up',
+            isFinal: true,
+            matchedControls: ['SayTake']
+        });
+        expect(pressed).toHaveBeenCalledTimes(1);
+
+        speech.destroy();
+        lm.uninstall();
+    });
+
+    it('rejects LanguageModel controls that are not in mappings', async () => {
+        const lm = installFakeLanguageModel({
+            promptResult: { control: 'NotAControl' }
+        });
+        const speech = new SpeechDevice({
+            cooldownMs: 0,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const pressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', pressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('do the thing');
+        await waitForTranscript(() => transcripts, 1);
+
+        expect(transcripts[0].matchedControls).toEqual([]);
+        expect(pressed).not.toHaveBeenCalled();
+
+        speech.destroy();
+        lm.uninstall();
+    });
+
+    it('unavailable LanguageModel behaves as exact-only', async () => {
+        const lm = installFakeLanguageModel({ availability: 'unavailable' });
+        const speech = new SpeechDevice({
+            cooldownMs: 0,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const pressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', pressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('pick that up');
+        await waitForTranscript(() => transcripts, 1);
+
+        expect(lm.promptCalls).toHaveLength(0);
+        expect(pressed).not.toHaveBeenCalled();
+        expect(transcripts[0].matchedControls).toEqual([]);
+
+        speech.destroy();
+        lm.uninstall();
+    });
+
+    it('aborts stale semantic match when a newer final arrives', async () => {
+        let resolveFirst;
+        const firstPrompt = new Promise((resolve) => {
+            resolveFirst = resolve;
+        });
+        let promptCount = 0;
+        const lm = installFakeLanguageModel({
+            promptResult: async () => {
+                promptCount += 1;
+                if (promptCount === 1) {
+                    await firstPrompt;
+                    return { control: 'SayTake' };
+                }
+                return { control: 'SayDrop' };
+            }
+        });
+
+        const speech = new SpeechDevice({
+            cooldownMs: 0,
+            semanticTimeoutMs: 2000,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take'] },
+                { control: 'SayDrop', type: 'Button', phrases: ['drop'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const takePressed = vi.fn();
+        const dropPressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', takePressed);
+        controller.on('SayDrop:pressed', dropPressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('first paraphrase');
+        await flushMicrotasks();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        rec.deliverFinal('second paraphrase');
+        await waitForTranscript(() => transcripts, 1);
+
+        resolveFirst({ control: 'SayTake' });
+        await flushMicrotasks();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        expect(dropPressed).toHaveBeenCalledTimes(1);
+        expect(takePressed).not.toHaveBeenCalled();
+        expect(transcripts.some((t) => t.matchedControls.includes('SayDrop'))).toBe(true);
+
+        speech.destroy();
+        lm.uninstall();
+    });
+
+    it('uses custom matchIntent instead of LanguageModel', async () => {
+        const lm = installFakeLanguageModel({
+            promptResult: { control: 'SayTake' }
+        });
+        const matchIntent = vi.fn(async () => ({ control: 'SayDrop' }));
+        const speech = new SpeechDevice({
+            cooldownMs: 0,
+            matchIntent,
+            mappings: [
+                { control: 'SayTake', type: 'Button', phrases: ['take'] },
+                { control: 'SayDrop', type: 'Button', phrases: ['drop'] }
+            ]
+        });
+        const controller = new Controller([speech]);
+        const takePressed = vi.fn();
+        const dropPressed = vi.fn();
+        const transcripts = [];
+        controller.on('SayTake:pressed', takePressed);
+        controller.on('SayDrop:pressed', dropPressed);
+        controller.on('SpeechTranscript', (e) => transcripts.push(e.value));
+
+        const rec = await armAndReady(speech, fake);
+        rec.deliverFinal('put it down');
+        await waitForTranscript(() => transcripts, 1);
+
+        expect(matchIntent).toHaveBeenCalled();
+        expect(lm.promptCalls).toHaveLength(0);
+        expect(dropPressed).toHaveBeenCalledTimes(1);
+        expect(takePressed).not.toHaveBeenCalled();
+
+        speech.destroy();
+        lm.uninstall();
     });
 
     it('does not match interim results as commands', async () => {

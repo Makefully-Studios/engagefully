@@ -1,1 +1,1 @@
-{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../../src/devices/index.js"],"names":[],"mappings":";;;;;;;;;;;;;;;2BAMwC,oBAAoB;sBAFtC,gBAAgB;yBACb,mBAAmB;0BACJ,oBAAoB;2BACjC,qBAAqB;uBACzB,iBAAiB;uBACjB,iBAAiB;0BACd,oBAAoB;yBACrB,mBAAmB;0BAClB,oBAAoB;wBACtB,kBAAkB"}
+{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../../src/devices/index.js"],"names":[],"mappings":";;;;;;;;;;;;;;;2BAMwC,oBAAoB;uCAKP,mBAAmB;sBAPlD,gBAAgB;yBACb,mBAAmB;0BACJ,oBAAoB;2BACjC,qBAAqB;uBACzB,iBAAiB;uBACjB,iBAAiB;0BACd,oBAAoB;yBACO,mBAAmB;0BAC9C,oBAAoB;wBACtB,kBAAkB"}

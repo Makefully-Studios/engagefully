@@ -1,5 +1,11 @@
 import EventEmitter from 'events';
 import { onFocusLoss } from '../utils/onFocusLoss.js';
+import {
+    destroyLanguageModelSession,
+    ensureLanguageModelSession,
+    languageModelSupported,
+    matchWithLanguageModel
+} from './speech/languageModelIntent.js';
 
 /** Delay before restarting after a natural session end (Chrome teardown race). */
 const RESTART_DELAY_MS = 250;
@@ -11,6 +17,7 @@ const RETRY_DELAYS_MS = [250, 500, 1000, 2000];
 const START_WATCHDOG_MS = 3000;
 const DEFAULT_COOLDOWN_MS = 800;
 const DEFAULT_TRANSCRIPT_CONTROL = 'SpeechTranscript';
+const DEFAULT_SEMANTIC_TIMEOUT_MS = 1500;
 
 function getSpeechRecognitionCtor () {
     if (typeof window === 'undefined') {
@@ -50,8 +57,41 @@ function normalizeMappings (mappings = []) {
 }
 
 /**
+ * @param {string} normalized
+ * @param {Array<object>} mappings
+ * @param {Map<string, number>} cooldownUntil
+ * @param {number} now
+ * @returns {{ hits: object[], matchedControls: string[] }}
+ */
+function matchExact (normalized, mappings, cooldownUntil, now) {
+    const hits = [];
+    const matchedControls = [];
+    const seenControls = new Set();
+
+    for (const mapping of mappings) {
+        if (!mapping.phrases.includes(normalized)) {
+            continue;
+        }
+
+        const until = cooldownUntil.get(mapping.control) || 0;
+        if (now < until) {
+            continue;
+        }
+
+        hits.push(mapping);
+        if (!seenControls.has(mapping.control)) {
+            seenControls.add(mapping.control);
+            matchedControls.push(mapping.control);
+        }
+    }
+
+    return { hits, matchedControls };
+}
+
+/**
  * Web Speech Recognition → Engagefully device.
  * Transcripts emit as Data; phrase mappings emit Button / Amount / Joystick / Dial.
+ * After exact phrase miss, optional LanguageModel (Prompt API) semantic match when available.
  *
  * Does not auto-start. Call setActive(true) / start() after a user gesture.
  * Mic UI stays app-owned.
@@ -59,6 +99,11 @@ function normalizeMappings (mappings = []) {
 class SpeechDevice extends EventEmitter {
     static supported () {
         return getSpeechRecognitionCtor() != null;
+    }
+
+    /** True when the browser exposes `LanguageModel` (Chrome / Edge Preview). */
+    static semanticMatchSupported () {
+        return languageModelSupported();
     }
 
     constructor (options = {}) {
@@ -76,6 +121,13 @@ class SpeechDevice extends EventEmitter {
         this.cooldownMs = typeof options.cooldownMs === 'number'
             ? options.cooldownMs
             : DEFAULT_COOLDOWN_MS;
+        this.semanticMatch = options.semanticMatch !== false;
+        this.matchIntent = typeof options.matchIntent === 'function'
+            ? options.matchIntent
+            : null;
+        this.semanticTimeoutMs = typeof options.semanticTimeoutMs === 'number'
+            ? options.semanticTimeoutMs
+            : DEFAULT_SEMANTIC_TIMEOUT_MS;
 
         this._Ctor = getSpeechRecognitionCtor();
         this._mappings = normalizeMappings(options.mappings);
@@ -98,6 +150,13 @@ class SpeechDevice extends EventEmitter {
         this._warmResult = null;
         this._warmPromise = null;
 
+        /** @type {AbortController|null} */
+        this._intentAbort = null;
+        /** @type {any} */
+        this._lmSession = null;
+        /** @type {Promise<any>|null} */
+        this._lmSessionPromise = null;
+
         this._disposeFocusLoss = onFocusLoss(() => {
             this.setActive(false);
         }, { contextmenu: false });
@@ -118,6 +177,8 @@ class SpeechDevice extends EventEmitter {
 
         if (!active) {
             this._failCount = 0;
+            this._abortIntent();
+            this._disposeLanguageModelSession();
             this._stopRecognition();
             return;
         }
@@ -146,6 +207,8 @@ class SpeechDevice extends EventEmitter {
             this._disposeFocusLoss = null;
         }
 
+        this._abortIntent();
+        this._disposeLanguageModelSession();
         this._clearRestartTimer();
         this._clearStopWaitTimer();
         this._clearStartWatchTimer();
@@ -156,6 +219,28 @@ class SpeechDevice extends EventEmitter {
 
     _shouldListen () {
         return this._active && !this._destroyed && this._Ctor != null;
+    }
+
+    _canSemanticMatch () {
+        return this.semanticMatch
+            && (this.matchIntent != null || languageModelSupported());
+    }
+
+    _abortIntent () {
+        if (this._intentAbort) {
+            try {
+                this._intentAbort.abort();
+            } catch (_) {
+                /* ignore */
+            }
+            this._intentAbort = null;
+        }
+    }
+
+    _disposeLanguageModelSession () {
+        this._lmSessionPromise = null;
+        destroyLanguageModelSession(this._lmSession);
+        this._lmSession = null;
     }
 
     _clearRestartTimer () {
@@ -440,6 +525,101 @@ class SpeechDevice extends EventEmitter {
         }
     }
 
+    _emitTranscript (text, isFinal, confidence, matchedControls, nativeEvent) {
+        this.emit('updated', {
+            control: this.transcriptControl,
+            device: this.device,
+            type: 'Data',
+            value: {
+                text,
+                isFinal,
+                confidence,
+                matchedControls
+            },
+            event: nativeEvent
+        });
+    }
+
+    _applyHits (hits, now, nativeEvent) {
+        for (const mapping of hits) {
+            this._cooldownUntil.set(mapping.control, now + this.cooldownMs);
+            this._emitMapping(mapping, nativeEvent);
+        }
+    }
+
+    /**
+     * @returns {Promise<any>}
+     */
+    async _getLanguageModelSession (signal) {
+        if (this._lmSession) {
+            return this._lmSession;
+        }
+        if (this._lmSessionPromise) {
+            return this._lmSessionPromise;
+        }
+
+        this._lmSessionPromise = ensureLanguageModelSession(this.lang, signal)
+            .then((session) => {
+                this._lmSession = session;
+                return session;
+            })
+            .finally(() => {
+                this._lmSessionPromise = null;
+            });
+
+        return this._lmSessionPromise;
+    }
+
+    /**
+     * @param {string} text
+     * @param {AbortSignal} signal
+     * @returns {Promise<object|null>} mapping or null
+     */
+    async _resolveSemanticMapping (text, signal) {
+        if (this.matchIntent) {
+            try {
+                const result = await this.matchIntent(text, this._mappings, signal);
+                if (signal.aborted || this._destroyed) {
+                    return null;
+                }
+                if (!result || typeof result !== 'object') {
+                    return null;
+                }
+                // Allow returning a mapping object or { control }.
+                if (result.type && Array.isArray(result.phrases)) {
+                    return result;
+                }
+                if (typeof result.control === 'string') {
+                    return this._mappings.find((m) => m.control === result.control) || null;
+                }
+                return null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        const session = await this._getLanguageModelSession(signal);
+        if (!session || signal.aborted || this._destroyed) {
+            return null;
+        }
+
+        const matched = await matchWithLanguageModel(text, this._mappings, { session, signal });
+        if (!matched || signal.aborted || this._destroyed) {
+            return null;
+        }
+
+        const now = Date.now();
+        const mapping = this._mappings.find((m) => m.control === matched.control);
+        if (!mapping) {
+            return null;
+        }
+        const until = this._cooldownUntil.get(mapping.control) || 0;
+        if (now < until) {
+            return null;
+        }
+        return mapping;
+    }
+
     _handleResult (ev) {
         const now = Date.now();
 
@@ -461,60 +641,81 @@ class SpeechDevice extends EventEmitter {
 
             if (!isFinal) {
                 if (this.interimResults) {
-                    this.emit('updated', {
-                        control: this.transcriptControl,
-                        device: this.device,
-                        type: 'Data',
-                        value: {
-                            text,
-                            isFinal: false,
-                            confidence,
-                            matchedControls: []
-                        },
-                        event: ev
-                    });
+                    this._emitTranscript(text, false, confidence, [], ev);
                 }
                 continue;
             }
 
             const normalized = normalizeUtterance(text);
-            const hits = [];
-            const matchedControls = [];
-            const seenControls = new Set();
+            const { hits, matchedControls } = matchExact(
+                normalized,
+                this._mappings,
+                this._cooldownUntil,
+                now
+            );
 
-            for (const mapping of this._mappings) {
-                if (!mapping.phrases.includes(normalized)) {
-                    continue;
-                }
-
-                const until = this._cooldownUntil.get(mapping.control) || 0;
-                if (now < until) {
-                    continue;
-                }
-
-                hits.push(mapping);
-                if (!seenControls.has(mapping.control)) {
-                    seenControls.add(mapping.control);
-                    matchedControls.push(mapping.control);
-                }
+            if (hits.length > 0) {
+                this._abortIntent();
+                this._emitTranscript(text, true, confidence, matchedControls, ev);
+                this._applyHits(hits, now, ev);
+                continue;
             }
 
-            this.emit('updated', {
-                control: this.transcriptControl,
-                device: this.device,
-                type: 'Data',
-                value: {
-                    text,
-                    isFinal: true,
-                    confidence,
-                    matchedControls
-                },
-                event: ev
-            });
+            if (!this._canSemanticMatch() || this._mappings.length === 0) {
+                this._abortIntent();
+                this._emitTranscript(text, true, confidence, [], ev);
+                continue;
+            }
 
-            for (const mapping of hits) {
-                this._cooldownUntil.set(mapping.control, now + this.cooldownMs);
-                this._emitMapping(mapping, ev);
+            void this._handleSemanticFinal(text, confidence, ev);
+        }
+    }
+
+    async _handleSemanticFinal (text, confidence, nativeEvent) {
+        this._abortIntent();
+        const abort = new AbortController();
+        this._intentAbort = abort;
+        const { signal } = abort;
+
+        const timeoutMs = this.semanticTimeoutMs;
+        let timedOut = false;
+        const timeoutId = setTimeout(() => {
+            timedOut = true;
+            try {
+                abort.abort();
+            } catch (_) {
+                /* ignore */
+            }
+        }, timeoutMs);
+
+        try {
+            const mapping = await Promise.race([
+                this._resolveSemanticMapping(text, signal),
+                new Promise((resolve) => {
+                    const wait = setTimeout(() => resolve(null), timeoutMs);
+                    signal.addEventListener('abort', () => {
+                        clearTimeout(wait);
+                        resolve(null);
+                    }, { once: true });
+                })
+            ]);
+
+            if (this._destroyed || this._intentAbort !== abort) {
+                return;
+            }
+
+            if (mapping && !timedOut) {
+                const now = Date.now();
+                this._emitTranscript(text, true, confidence, [mapping.control], nativeEvent);
+                this._applyHits([mapping], now, nativeEvent);
+                return;
+            }
+
+            this._emitTranscript(text, true, confidence, [], nativeEvent);
+        } finally {
+            clearTimeout(timeoutId);
+            if (this._intentAbort === abort) {
+                this._intentAbort = null;
             }
         }
     }
@@ -607,3 +808,4 @@ class SpeechDevice extends EventEmitter {
 }
 
 export default SpeechDevice;
+export { languageModelSupported };

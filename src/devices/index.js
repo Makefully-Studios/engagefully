@@ -9,11 +9,11 @@ import KeyboardDevice from './KeyboardDevice.js';
 import PageDevice from './PageDevice.js';
 import PixiDevice from './PixiDevice.js';
 import PointerDevice from './PointerDevice.js';
-import SpeechDevice from './SpeechDevice.js';
+import SpeechDevice, { languageModelSupported } from './SpeechDevice.js';
 import VirtualDevice from './VirtualDevice.js';
 import WheelDevice from './WheelDevice.js';
 
-export {padControl};
+export { padControl, languageModelSupported };
 
 export default {
     BLEDevice,
@@ -26,5 +26,6 @@ export default {
     SpeechDevice,
     VirtualDevice,
     WheelDevice,
-    padControl
+    padControl,
+    languageModelSupported
 };

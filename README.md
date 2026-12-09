@@ -168,12 +168,17 @@ Wraps the Web Speech API. Does **not** auto-start — call `setActive(true)` / `
 
 - Final transcripts emit as `Data` on `SpeechTranscript` (`value.text`, `value.isFinal`, `value.matchedControls`).
 - Phrase `mappings` emit typed controls: `Button` (momentary press/release for ActionMap), or latched `Amount` / `Joystick` / `Dial` (clear with another mapping or `releaseMs`).
-- Exact utterance match only (normalized). Use `matchedControls` to skip chat when a command consumed the line.
+- **Matching:** normalized **exact** phrase match first. If that misses and `semanticMatch` is on (default `true`), Engagefully uses the browser **Prompt API** (`LanguageModel`) when available to pick among the **same** `mappings` — no second intent table. Values (`value` / `x` / `y` / `releaseMs`) stay on the mapping; the model only chooses a `control`.
+- **Phrases are exact keys and semantic hints.** Include short synonyms and natural variants so exact match catches common wording and the on-device model can resolve paraphrases (e.g. `phrases: ['take', 'grab', 'pick up']` helps `"pick that up"` → `SayTake`).
+- **Availability:** `LanguageModel` is supported in Chrome (shipped) and Edge (developer preview / origin trial). Firefox and Safari do not expose it — semantic matching no-ops there (exact-only). Check `SpeechDevice.semanticMatchSupported()` or `devices.languageModelSupported`. On-device inference is free (no API key); the browser may download a model on first use and needs capable hardware / disk.
+- Opt out with `semanticMatch: false`, or supply `matchIntent(text, mappings, signal)` for a custom matcher (remote / local LLM, embeddings, etc.). `semanticTimeoutMs` (default `1500`) bounds deferred finals while semantic match runs.
+- Use `matchedControls` to skip chat when a command consumed the line.
 
 ```js
 const speech = new devices.SpeechDevice({
+  // semanticMatch: true by default; set false to disable LanguageModel
   mappings: [
-    { control: 'SayTake', type: 'Button', phrases: ['take', 'grab'] },
+    { control: 'SayTake', type: 'Button', phrases: ['take', 'grab', 'pick up'] },
     { control: 'SayThrottle', type: 'Amount', phrases: ['slow down'], value: 0.25 },
     { control: 'SayMoveStick', type: 'Joystick', phrases: ['go north'], x: 0, y: -1 },
   ],
@@ -185,6 +190,7 @@ controller.on('SpeechTranscript', (e) => {
   if (!e.value?.isFinal || e.value.matchedControls?.length) return;
   // side-channel chat / logging
 });
+// With LanguageModel available, "pick that up" can match SayTake via semantic match.
 ```
 
 ### ActionMap

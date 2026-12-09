@@ -1,13 +1,17 @@
 export default SpeechDevice;
+export { languageModelSupported };
 /**
  * Web Speech Recognition → Engagefully device.
  * Transcripts emit as Data; phrase mappings emit Button / Amount / Joystick / Dial.
+ * After exact phrase miss, optional LanguageModel (Prompt API) semantic match when available.
  *
  * Does not auto-start. Call setActive(true) / start() after a user gesture.
  * Mic UI stays app-owned.
  */
 declare class SpeechDevice extends EventEmitter<any> {
     static supported(): boolean;
+    /** True when the browser exposes `LanguageModel` (Chrome / Edge Preview). */
+    static semanticMatchSupported(): boolean;
     constructor(options?: {});
     device: any;
     inputMethod: string;
@@ -15,6 +19,9 @@ declare class SpeechDevice extends EventEmitter<any> {
     lang: any;
     interimResults: boolean;
     cooldownMs: any;
+    semanticMatch: boolean;
+    matchIntent: any;
+    semanticTimeoutMs: any;
     _Ctor: any;
     _mappings: {
         control: any;
@@ -40,6 +47,12 @@ declare class SpeechDevice extends EventEmitter<any> {
     _startWatchTimer: any;
     _warmResult: boolean;
     _warmPromise: any;
+    /** @type {AbortController|null} */
+    _intentAbort: AbortController | null;
+    /** @type {any} */
+    _lmSession: any;
+    /** @type {Promise<any>|null} */
+    _lmSessionPromise: Promise<any> | null;
     _disposeFocusLoss: () => void;
     setMappings(mappings: any): void;
     setActive(next: any): void;
@@ -47,6 +60,9 @@ declare class SpeechDevice extends EventEmitter<any> {
     stop(): void;
     destroy(): void;
     _shouldListen(): boolean;
+    _canSemanticMatch(): boolean;
+    _abortIntent(): void;
+    _disposeLanguageModelSession(): void;
     _clearRestartTimer(): void;
     _clearStopWaitTimer(): void;
     _clearStartWatchTimer(): void;
@@ -58,8 +74,22 @@ declare class SpeechDevice extends EventEmitter<any> {
     _warmCapture(force?: boolean): any;
     _stopRecognition(): void;
     _startRecognition(): Promise<void>;
+    _emitTranscript(text: any, isFinal: any, confidence: any, matchedControls: any, nativeEvent: any): void;
+    _applyHits(hits: any, now: any, nativeEvent: any): void;
+    /**
+     * @returns {Promise<any>}
+     */
+    _getLanguageModelSession(signal: any): Promise<any>;
+    /**
+     * @param {string} text
+     * @param {AbortSignal} signal
+     * @returns {Promise<object|null>} mapping or null
+     */
+    _resolveSemanticMapping(text: string, signal: AbortSignal): Promise<object | null>;
     _handleResult(ev: any): void;
+    _handleSemanticFinal(text: any, confidence: any, nativeEvent: any): Promise<void>;
     _emitMapping(mapping: any, nativeEvent: any): void;
 }
+import { languageModelSupported } from './speech/languageModelIntent.js';
 import EventEmitter from 'events';
 //# sourceMappingURL=SpeechDevice.d.ts.map

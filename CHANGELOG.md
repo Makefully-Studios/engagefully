@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
+### Added
+
+- **SpeechDevice semantic matching** via the browser Prompt API (`LanguageModel`) when available (Chrome; Edge developer preview). Exact phrase match runs first; on miss, the model picks among the same `mappings` / `phrases` (no second intent table)
+- `semanticMatch` (default `true`; set `false` to opt out), `matchIntent` custom async matcher, `semanticTimeoutMs` (default 1500)
+- `SpeechDevice.semanticMatchSupported()` and `devices.languageModelSupported`
+- Unmatched finals defer `SpeechTranscript` until semantic resolve/timeout when a matcher can run; without `LanguageModel` / `matchIntent`, behavior stays immediate exact-only
+
+### Notes
+
+- Firefox and Safari do not expose `LanguageModel`; semantic match no-ops there. Prefer richer `phrases` (synonyms / natural variants) as both exact keys and semantic hints
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
