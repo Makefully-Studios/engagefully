@@ -191,22 +191,18 @@ class ActionMap extends EventEmitter {
     }
 
     /**
-     * Replace all bindings. Clears held actions first.
-     * @param {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>>} bindings
+     * Snapshot of current bindings in the same JSON-serializable shape accepted by
+     * the constructor / setBindings (strings or plain binding objects).
+     * @returns {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>}
      */
-    setBindings (bindings = {}) {
-        if (this._disposed) return;
-        this.clearHeld();
-        this._applyBindings(bindings);
+    getBindings () {
+        return this._exportBindings();
     }
 
     /**
-     * Replace bindings for a single action. Clears held state for that action first.
-     * @param {string} action
-     * @param {Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>} controls
+     * @returns {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>}
      */
-    rebind (action, controls = []) {
-        if (this._disposed) return;
+    _exportBindings () {
         /** @type {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>} */
         const next = {};
         for (const [name, list] of this._bindings) {
@@ -226,6 +222,27 @@ class ActionMap extends EventEmitter {
                     : { control: b.control, data: b.data };
             });
         }
+        return next;
+    }
+
+    /**
+     * Replace all bindings. Clears held actions first.
+     * @param {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>>} bindings
+     */
+    setBindings (bindings = {}) {
+        if (this._disposed) return;
+        this.clearHeld();
+        this._applyBindings(bindings);
+    }
+
+    /**
+     * Replace bindings for a single action. Clears held state for that action first.
+     * @param {string} action
+     * @param {Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>} controls
+     */
+    rebind (action, controls = []) {
+        if (this._disposed) return;
+        const next = this._exportBindings();
         next[action] = controls;
         this.setBindings(next);
     }

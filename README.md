@@ -89,6 +89,18 @@ function tick () {
 // Runtime remap (e.g. settings UI / SpringRoll keyBinding bridge):
 actions.rebind('jump', ['KeyJ', 'AButton']);
 actions.setBindings({ jump: ['Space'], move: ['KeyW'] });
+
+// Persist / restore (app-owned storage — Engagefully does not write localStorage):
+const KEY = 'mygame.actionBindings';
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '');
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    actions.setBindings(saved);
+  }
+} catch (_) { /* keep defaults */ }
+
+// after settings UI remaps:
+localStorage.setItem(KEY, JSON.stringify(actions.getBindings()));
 ```
 
 ### VirtualDevice

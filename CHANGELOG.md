@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
+### Added
+
+- `ActionMap.getBindings()` — JSON-serializable snapshot of the current bindings (same shape as the constructor / `setBindings`). Apps can persist with `JSON.stringify` / `localStorage` themselves; see README
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

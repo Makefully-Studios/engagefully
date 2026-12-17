@@ -222,6 +222,42 @@ describe('ActionMap', () => {
         actions.dispose();
     });
 
+    it('getBindings snapshots string, data, and stick entries', () => {
+        const device = createFakeDevice();
+        const controller = new Controller([device]);
+        const actions = new ActionMap(controller, {
+            take: ['Space', { control: 'KeyE', data: { slot: 1 } }],
+            move: [{ control: 'LeftStick', sectors: 8, deadzone: 0.3, forward: 'up' }]
+        }, { autoTick: false });
+
+        expect(actions.getBindings()).toEqual({
+            take: ['Space', { control: 'KeyE', data: { slot: 1 } }],
+            move: [{
+                control: 'LeftStick',
+                data: undefined,
+                sectors: 8,
+                sector: undefined,
+                deadzone: 0.3,
+                forward: 'up'
+            }]
+        });
+
+        actions.rebind('take', ['KeyF']);
+        expect(actions.getBindings().take).toEqual(['KeyF']);
+        expect(actions.getBindings().move[0].sectors).toBe(8);
+
+        const restored = JSON.parse(JSON.stringify(actions.getBindings()));
+        actions.setBindings({ jump: ['Space'] });
+        actions.setBindings(restored);
+
+        const pressed = vi.fn();
+        actions.on('take:pressed', pressed);
+        press(device, 'KeyF');
+        expect(pressed).toHaveBeenCalledTimes(1);
+
+        actions.dispose();
+    });
+
     it('maps stick sectors onto logical actions', () => {
         const device = createFakeDevice();
         const controller = new Controller([device]);

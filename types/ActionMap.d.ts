@@ -42,6 +42,30 @@ declare class ActionMap extends EventEmitter<any> {
     _clearBindingListeners(): void;
     _applyBindings(bindings: any): void;
     /**
+     * Snapshot of current bindings in the same JSON-serializable shape accepted by
+     * the constructor / setBindings (strings or plain binding objects).
+     * @returns {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>}
+     */
+    getBindings(): Record<string, Array<string | {
+        control: string;
+        data?: any;
+        sectors?: number;
+        sector?: number;
+        deadzone?: number;
+        forward?: string;
+    }>>;
+    /**
+     * @returns {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number, deadzone?: number, forward?: string }>>}
+     */
+    _exportBindings(): Record<string, Array<string | {
+        control: string;
+        data?: any;
+        sectors?: number;
+        sector?: number;
+        deadzone?: number;
+        forward?: string;
+    }>>;
+    /**
      * Replace all bindings. Clears held actions first.
      * @param {Record<string, Array<string|{ control: string, data?: *, sectors?: number, sector?: number }>>} bindings
      */
