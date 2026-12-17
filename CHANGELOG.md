@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
+### Added
+
+- **SpeechDevice `processLocally`** — mirrors `SpeechRecognition.processLocally` (default `false`); when `true`, recognition must stay on-device
+- `SpeechDevice.processLocallySupported()`, `SpeechDevice.available()`, `SpeechDevice.install()`, optional `speechQuality`
+
+### Notes
+
+- With `processLocally: true`, Engagefully refuses to start when `available()` reports the language pack is not ready (call `install()` first). The browser will not fall back to the cloud when local processing is required
+
 ## [1.4.0] - 2026-12-15
 
 ### Added

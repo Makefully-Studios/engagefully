@@ -28,6 +28,43 @@ function getSpeechRecognitionCtor () {
     return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+/**
+ * @param {any} Ctor
+ * @returns {boolean}
+ */
+function ctorSupportsProcessLocally (Ctor) {
+    if (!Ctor) {
+        return false;
+    }
+    if (typeof Ctor.available === 'function' || typeof Ctor.install === 'function') {
+        return true;
+    }
+    return Boolean(Ctor.prototype && 'processLocally' in Ctor.prototype);
+}
+
+/**
+ * @param {object} [options]
+ * @param {string[]} [options.langs]
+ * @param {string} [options.lang]
+ * @param {boolean} [options.processLocally]
+ * @param {string} [options.quality]
+ * @returns {{ langs: string[], processLocally: boolean, quality?: string }}
+ */
+function buildAvailabilityOptions (options = {}) {
+    const langs = Array.isArray(options.langs) && options.langs.length > 0
+        ? options.langs.map(String)
+        : [String(options.lang || 'en-US')];
+    // Default true: helpers are mainly used to preflight on-device packs.
+    const processLocally = options.processLocally == null
+        ? true
+        : Boolean(options.processLocally);
+    const out = { langs, processLocally };
+    if (typeof options.quality === 'string' && options.quality) {
+        out.quality = options.quality;
+    }
+    return out;
+}
+
 function normalizeUtterance (text) {
     return String(text ?? '')
         .replace(/\s+/g, ' ')
@@ -95,6 +132,9 @@ function matchExact (normalized, mappings, cooldownUntil, now) {
  *
  * Does not auto-start. Call setActive(true) / start() after a user gesture.
  * Mic UI stays app-owned.
+ *
+ * `processLocally` mirrors `SpeechRecognition.processLocally` (Chrome 139+ / Edge 139+):
+ * when `true`, recognition must stay on-device (browser will not fall back to the cloud).
  */
 class SpeechDevice extends EventEmitter {
     static supported () {
@@ -104,6 +144,69 @@ class SpeechDevice extends EventEmitter {
     /** True when the browser exposes `LanguageModel` (Chrome / Edge Preview). */
     static semanticMatchSupported () {
         return languageModelSupported();
+    }
+
+    /**
+     * True when the browser exposes on-device speech controls
+     * (`processLocally` and/or `SpeechRecognition.available` / `install`).
+     */
+    static processLocallySupported () {
+        return ctorSupportsProcessLocally(getSpeechRecognitionCtor());
+    }
+
+    /**
+     * Query recognition availability. Wraps `SpeechRecognition.available()`.
+     * Resolves `'unavailable'` when unsupported. Defaults `processLocally: true`
+     * (on-device pack preflight); pass `processLocally: false` to query any engine.
+     *
+     * @param {object} [options]
+     * @param {string[]} [options.langs]
+     * @param {string} [options.lang]
+     * @param {boolean} [options.processLocally=true]
+     * @param {string} [options.quality] `'command'` | `'dictation'` | `'conversation'`
+     * @returns {Promise<'available'|'downloadable'|'downloading'|'unavailable'>}
+     */
+    static async available (options = {}) {
+        const Ctor = getSpeechRecognitionCtor();
+        if (!Ctor || typeof Ctor.available !== 'function') {
+            return 'unavailable';
+        }
+        try {
+            const status = await Ctor.available(buildAvailabilityOptions(options));
+            if (status === 'available'
+                || status === 'downloadable'
+                || status === 'downloading'
+                || status === 'unavailable') {
+                return status;
+            }
+            return 'unavailable';
+        } catch (_) {
+            return 'unavailable';
+        }
+    }
+
+    /**
+     * Install on-device language pack(s). Wraps `SpeechRecognition.install()`.
+     * Requires a transient user gesture when a download would start.
+     *
+     * @param {object} [options]
+     * @param {string[]} [options.langs]
+     * @param {string} [options.lang]
+     * @param {string} [options.quality] `'command'` | `'dictation'` | `'conversation'`
+     * @returns {Promise<boolean>}
+     */
+    static async install (options = {}) {
+        const Ctor = getSpeechRecognitionCtor();
+        if (!Ctor || typeof Ctor.install !== 'function') {
+            return false;
+        }
+        try {
+            const { langs, quality } = buildAvailabilityOptions(options);
+            const opts = quality ? { langs, quality } : { langs };
+            return Boolean(await Ctor.install(opts));
+        } catch (_) {
+            return false;
+        }
     }
 
     constructor (options = {}) {
@@ -118,6 +221,11 @@ class SpeechDevice extends EventEmitter {
         this.transcriptControl = options.transcriptControl || DEFAULT_TRANSCRIPT_CONTROL;
         this.lang = options.lang || 'en-US';
         this.interimResults = Boolean(options.interimResults);
+        /** Mirrors `SpeechRecognition.processLocally` (default `false`). */
+        this.processLocally = Boolean(options.processLocally);
+        this.speechQuality = typeof options.speechQuality === 'string' && options.speechQuality
+            ? options.speechQuality
+            : null;
         this.cooldownMs = typeof options.cooldownMs === 'number'
             ? options.cooldownMs
             : DEFAULT_COOLDOWN_MS;
@@ -406,6 +514,36 @@ class SpeechDevice extends EventEmitter {
         }, STOP_WAIT_MS);
     }
 
+    /**
+     * @returns {Promise<'available'|'downloadable'|'downloading'|'unavailable'|null>}
+     *   `null` when the browser does not expose `available()`.
+     */
+    async _queryOnDeviceAvailability () {
+        const Ctor = this._Ctor;
+        if (!Ctor || typeof Ctor.available !== 'function') {
+            return null;
+        }
+        try {
+            const opts = {
+                langs: [this.lang],
+                processLocally: true
+            };
+            if (this.speechQuality) {
+                opts.quality = this.speechQuality;
+            }
+            const status = await Ctor.available(opts);
+            if (status === 'available'
+                || status === 'downloadable'
+                || status === 'downloading'
+                || status === 'unavailable') {
+                return status;
+            }
+            return 'unavailable';
+        } catch (_) {
+            return 'unavailable';
+        }
+    }
+
     async _startRecognition () {
         if (!this._shouldListen() || this._listening || this._starting || this._recognition) {
             return;
@@ -422,11 +560,28 @@ class SpeechDevice extends EventEmitter {
             }
         }
 
+        if (this.processLocally) {
+            const status = await this._queryOnDeviceAvailability();
+            if (!this._shouldListen() || this._listening || this._recognition) {
+                this._starting = false;
+                return;
+            }
+            // Pack known missing / unsupported: disarm rather than start a doomed session.
+            // No availability API: still set processLocally; browser errors if it can't.
+            if (status != null && status !== 'available') {
+                this._starting = false;
+                this._recovering = false;
+                this.setActive(false);
+                return;
+            }
+        }
+
         const rec = new this._Ctor();
         this._recognition = rec;
         rec.continuous = true;
         rec.interimResults = true;
         rec.lang = this.lang;
+        rec.processLocally = this.processLocally;
 
         rec.onstart = () => {
             if (this._recognition !== rec) {

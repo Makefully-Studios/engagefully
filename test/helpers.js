@@ -12,15 +12,25 @@ export function emitUpdated (device, partial) {
 /**
  * Fake Web SpeechRecognition for SpeechDevice tests.
  * Call `deliverFinal(text)` / `deliverInterim(text)` after start.
+ *
+ * @param {{
+ *   processLocallySupported?: boolean,
+ *   availableStatus?: string|((opts: object) => string|Promise<string>),
+ *   installResult?: boolean|((opts: object) => boolean|Promise<boolean>)
+ * }} [options]
  */
-export function installFakeSpeechRecognition () {
+export function installFakeSpeechRecognition (options = {}) {
     const instances = [];
+    const availableCalls = [];
+    const installCalls = [];
+    const processLocallySupported = options.processLocallySupported !== false;
 
     class FakeSpeechRecognition {
         constructor () {
             this.continuous = false;
             this.interimResults = false;
             this.lang = '';
+            this.processLocally = false;
             this.onstart = null;
             this.onresult = null;
             this.onerror = null;
@@ -80,11 +90,39 @@ export function installFakeSpeechRecognition () {
         }
     }
 
+    if (processLocallySupported) {
+        Object.defineProperty(FakeSpeechRecognition.prototype, 'processLocally', {
+            configurable: true,
+            enumerable: true,
+            writable: true,
+            value: false
+        });
+
+        FakeSpeechRecognition.available = async (opts = {}) => {
+            availableCalls.push(opts);
+            const status = typeof options.availableStatus === 'function'
+                ? await options.availableStatus(opts)
+                : (options.availableStatus ?? 'available');
+            return status;
+        };
+
+        FakeSpeechRecognition.install = async (opts = {}) => {
+            installCalls.push(opts);
+            const result = typeof options.installResult === 'function'
+                ? await options.installResult(opts)
+                : (options.installResult ?? true);
+            return Boolean(result);
+        };
+    }
+
     window.SpeechRecognition = FakeSpeechRecognition;
     window.webkitSpeechRecognition = undefined;
 
     return {
         instances,
+        availableCalls,
+        installCalls,
+        FakeSpeechRecognition,
         latest: () => instances[instances.length - 1] || null,
         uninstall () {
             delete window.SpeechRecognition;

@@ -53,6 +53,67 @@ describe('SpeechDevice', () => {
         expect(SpeechDevice.supported()).toBe(false);
     });
 
+    it('defaults processLocally to false', async () => {
+        const speech = new SpeechDevice({ mappings: [] });
+        expect(speech.processLocally).toBe(false);
+        const rec = await armAndReady(speech, fake);
+        expect(rec.processLocally).toBe(false);
+        expect(fake.availableCalls).toHaveLength(0);
+        speech.destroy();
+    });
+
+    it('sets recognition.processLocally when enabled and packs are available', async () => {
+        const speech = new SpeechDevice({ processLocally: true, mappings: [] });
+        const rec = await armAndReady(speech, fake);
+        expect(rec.processLocally).toBe(true);
+        expect(fake.availableCalls.length).toBeGreaterThan(0);
+        expect(fake.availableCalls[0]).toMatchObject({
+            langs: ['en-US'],
+            processLocally: true
+        });
+        speech.destroy();
+    });
+
+    it('disarms when processLocally and language pack is not ready', async () => {
+        fake.uninstall();
+        fake = installFakeSpeechRecognition({ availableStatus: 'downloadable' });
+        const speech = new SpeechDevice({ processLocally: true, mappings: [] });
+        speech._warmResult = true;
+        speech.setActive(true);
+        await speech._startRecognition();
+        expect(fake.instances).toHaveLength(0);
+        expect(speech._active).toBe(false);
+        speech.destroy();
+    });
+
+    it('exposes available/install helpers and processLocallySupported', async () => {
+        expect(SpeechDevice.processLocallySupported()).toBe(true);
+        await expect(SpeechDevice.available({
+            lang: 'en-US',
+            processLocally: true,
+            quality: 'command'
+        })).resolves.toBe('available');
+        expect(fake.availableCalls.at(-1)).toMatchObject({
+            langs: ['en-US'],
+            processLocally: true,
+            quality: 'command'
+        });
+        await expect(SpeechDevice.install({ langs: ['en-US'], quality: 'command' }))
+            .resolves.toBe(true);
+        expect(fake.installCalls.at(-1)).toMatchObject({
+            langs: ['en-US'],
+            quality: 'command'
+        });
+    });
+
+    it('processLocallySupported is false when the browser lacks the API', async () => {
+        fake.uninstall();
+        fake = installFakeSpeechRecognition({ processLocallySupported: false });
+        expect(SpeechDevice.processLocallySupported()).toBe(false);
+        await expect(SpeechDevice.available()).resolves.toBe('unavailable');
+        await expect(SpeechDevice.install({ lang: 'en-US' })).resolves.toBe(false);
+    });
+
     it('does not auto-start recognition', async () => {
         const speech = new SpeechDevice({ mappings: [] });
         await flushMicrotasks();

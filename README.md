@@ -176,10 +176,12 @@ controller.on('Wheel', (e) => {
 
 ### SpeechDevice (experimental)
 
-Wraps the Web Speech API. Does **not** auto-start — call `setActive(true)` / `start()` after a user gesture (mic UI stays app-owned). Chromium has the best support; recognition may use a cloud service (privacy). Requires a secure context (HTTPS / localhost).
+Wraps the Web Speech API. Does **not** auto-start — call `setActive(true)` / `start()` after a user gesture (mic UI stays app-owned). Chromium has the best support. Requires a secure context (HTTPS / localhost).
 
 - Final transcripts emit as `Data` on `SpeechTranscript` (`value.text`, `value.isFinal`, `value.matchedControls`).
 - Phrase `mappings` emit typed controls: `Button` (momentary press/release for ActionMap), or latched `Amount` / `Joystick` / `Dial` (clear with another mapping or `releaseMs`).
+- **`processLocally`** (default `false`) — mirrors `SpeechRecognition.processLocally` (Chrome 139+ / Edge 139+). When `true`, recognition must stay on-device; the browser will not fall back to the cloud. If `available()` reports the language pack is not ready, Engagefully will not start and disarms the mic (call `SpeechDevice.install()` after a user gesture, then `setActive(true)` again).
+- Helpers: `SpeechDevice.processLocallySupported()`, `SpeechDevice.available({ langs, processLocally, quality })`, `SpeechDevice.install({ langs, quality })`. Optional `speechQuality` (`'command'` | `'dictation'` | `'conversation'`) is passed through when querying on-device availability for this device.
 - **Matching:** normalized **exact** phrase match first. If that misses and `semanticMatch` is on (default `true`), Engagefully uses the browser **Prompt API** (`LanguageModel`) when available to pick among the **same** `mappings` — no second intent table. Values (`value` / `x` / `y` / `releaseMs`) stay on the mapping; the model only chooses a `control`.
 - **Phrases are exact keys and semantic hints.** Include short synonyms and natural variants so exact match catches common wording and the on-device model can resolve paraphrases (e.g. `phrases: ['take', 'grab', 'pick up']` helps `"pick that up"` → `SayTake`).
 - **Availability:** `LanguageModel` is supported in Chrome (shipped) and Edge (developer preview / origin trial). Firefox and Safari do not expose it — semantic matching no-ops there (exact-only). Check `SpeechDevice.semanticMatchSupported()` or `devices.languageModelSupported`. On-device inference is free (no API key); the browser may download a model on first use and needs capable hardware / disk.
@@ -188,6 +190,7 @@ Wraps the Web Speech API. Does **not** auto-start — call `setActive(true)` / `
 
 ```js
 const speech = new devices.SpeechDevice({
+  processLocally: true, // require on-device; omit / false to allow cloud
   // semanticMatch: true by default; set false to disable LanguageModel
   mappings: [
     { control: 'SayTake', type: 'Button', phrases: ['take', 'grab', 'pick up'] },
@@ -196,6 +199,11 @@ const speech = new devices.SpeechDevice({
   ],
 });
 const controller = new Controller([speech /*, keyboard, gamepad */]);
+
+// Optional: ensure the on-device language pack is installed (needs a user gesture).
+if (await SpeechDevice.available({ lang: 'en-US', processLocally: true }) === 'downloadable') {
+  await SpeechDevice.install({ lang: 'en-US' });
+}
 speech.setActive(true);
 
 controller.on('SpeechTranscript', (e) => {
